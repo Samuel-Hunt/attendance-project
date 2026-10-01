@@ -1,2 +1,2 @@
-# CS-498
+# attendance-project
 Attendance website involving network location assurance.
