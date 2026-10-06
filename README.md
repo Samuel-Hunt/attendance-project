@@ -325,7 +325,7 @@ The frontend should not communicate directly with the database. The backend acts
 
 ---
 
-## 1. Docker Containers
+# 1. Docker Containers
 
 We will use Docker to run the different programs our application needs.
 
@@ -515,4 +515,454 @@ Our attendance application will primarily use requests such as **GET** and **POS
 
 Our application needs to do more than simply display a webpage.
 
-Suppose the
+Suppose the student sees:
+
+```text
+┌────────────────────────────┐
+│     Canvas Attendance      │
+│                            │
+│     Code: [ ABC123 ]       │
+│                            │
+│         [ Submit ]         │
+└────────────────────────────┘
+```
+
+The student enters:
+
+```text
+ABC123
+```
+
+and clicks **Submit**.
+
+The frontend JavaScript now needs to tell the backend:
+
+> "This student submitted attendance code ABC123."
+
+The browser can do this with a **POST request**:
+
+```text
+POST /api/attendance
+```
+
+The request can contain data such as:
+
+```json
+{
+    "attendanceCode": "ABC123"
+}
+```
+
+The architecture now becomes:
+
+```text
+Student
+   │
+   │ enters ABC123
+   ▼
+Browser
+   │
+   │ JavaScript
+   │
+   │ POST /api/attendance
+   │ { "attendanceCode": "ABC123" }
+   ▼
+Express
+   │
+   │ backend logic
+   ▼
+PostgreSQL
+```
+
+This is one of the most important interfaces in our application:
+
+**the interface between the frontend and backend.**
+
+---
+
+# 6. The Frontend/Backend API Contract
+
+The frontend and backend need to agree on **how they communicate**.
+
+The frontend developer does not need to know exactly how the backend validates attendance.
+
+The backend developer does not need to know exactly how the frontend button is styled.
+
+Instead, they need to agree on the interface between them.
+
+### Frontend → Backend
+
+When the user clicks **Submit**, what request will the frontend send?
+
+For example:
+
+```text
+POST /api/attendance
+```
+
+with:
+
+```json
+{
+    "attendanceCode": "ABC123"
+}
+```
+
+### Backend → Frontend
+
+Then we need to decide:
+
+> "What does the backend send back?"
+
+For example, successful attendance:
+
+```json
+{
+    "success": true,
+    "message": "Attendance recorded"
+}
+```
+
+Or failure:
+
+```json
+{
+    "success": false,
+    "message": "Invalid attendance code"
+}
+```
+
+Now both developers can work independently.
+
+The frontend developer knows:
+
+> "I need to send a POST request to `/api/attendance` with this JSON."
+
+The backend developer knows:
+
+> "My backend needs to accept POST `/api/attendance`, process the request, and return the agreed response."
+
+**That's an API contract.**
+
+And that's one of the most important things our team needs to establish.
+
+---
+
+# 7. The Database Has a Similar Interface
+
+The backend also needs to communicate with the database.
+
+We need to decide:
+
+> "What information does the backend need from the database?"
+
+For example, the database might eventually have tables such as:
+
+```text
+students
+────────
+student_id
+name
+canvas_id
+
+attendance_sessions
+───────────────────
+session_id
+course_id
+code
+expires_at
+
+attendance_records
+───────────────────
+student_id
+session_id
+timestamp
+```
+
+These are **not the final schema**. They are simply an illustration of the kind of information our application may need to store.
+
+The database developer will design the actual PostgreSQL schema.
+
+**The backend developer does not need to know how every table is physically implemented.**
+
+However, the backend developer does need to know:
+
+> "What data can I ask the database for?"
+
+and:
+
+> "What data can I put into the database?"
+
+So there is another interface:
+
+```text
+Backend
+   │
+   │ SQL queries
+   ▼
+PostgreSQL
+```
+
+---
+
+# 8. Two Communication Boundaries
+
+We now have several components communicating with each other.
+
+The important thing is that each communication boundary has its own interface.
+
+### Frontend ↔ Backend
+
+Communicate using:
+
+**HTTP / API**
+
+```text
+Frontend
+   │
+   │ HTTP
+   ▼
+Backend
+```
+
+### Backend ↔ Database
+
+Communicate using:
+
+**SQL / PostgreSQL connection**
+
+```text
+Backend
+   │
+   │ SQL
+   ▼
+Database
+```
+
+### Backend ↔ Canvas
+
+Communicate using:
+
+**Canvas API / HTTP**
+
+```text
+Backend
+   │
+   │ HTTP / API
+   ▼
+Canvas
+```
+
+So the backend becomes the **central middleman**:
+
+```text
+                         ┌──────────────┐
+                         │    Canvas    │
+                         └──────▲───────┘
+                                │
+                                │ API
+                                │
+┌──────────┐     HTTP      ┌────┴─────┐      SQL      ┌────────────┐
+│ Frontend │ ─────────────►│ Backend  │ ────────────►│ PostgreSQL │
+│          │ ◄─────────────│          │ ◄────────────│            │
+└──────────┘               └──────────┘              └────────────┘
+                               │
+                               │
+                        Authentication
+                         Validation
+                       Business Logic
+```
+
+The backend is therefore responsible for coordinating the major components of the application.
+
+It receives requests from the frontend, decides what should happen, communicates with other systems when necessary, and sends the appropriate response back to the frontend.
+
+---
+
+# 9. A Complete Attendance Attempt
+
+Now let's imagine that the entire system is already running.
+
+A student wants to record their attendance.
+
+### Step 1 — Student Opens the Website
+
+The student navigates to the attendance website.
+
+The browser sends:
+
+```text
+Student
+   │
+   │ GET /
+   ▼
+Backend
+```
+
+Express receives the request.
+
+The server sends back the files needed for the webpage:
+
+```text
+index.html
+style.css
+script.js
+```
+
+The browser then uses those files to display the attendance page.
+
+---
+
+### Step 2 — Student Enters the Code
+
+The student enters:
+
+```text
+ABC123
+```
+
+This is happening entirely in the browser.
+
+The frontend JavaScript detects that the student clicked **Submit**.
+
+---
+
+### Step 3 — Frontend Sends the Attendance Request
+
+The frontend sends:
+
+```text
+Browser
+   │
+   │ POST /api/attendance
+   │
+   │ { "attendanceCode": "ABC123" }
+   ▼
+Backend
+```
+
+The backend now has the student's attendance request.
+
+---
+
+### Step 4 — Backend Validates the Request
+
+The backend receives the request and begins checking whether the attendance should actually be recorded.
+
+For example:
+
+```text
+Is the user authenticated?
+
+Is the request coming from an allowed network?
+
+Is ABC123 a valid attendance code?
+
+Is the attendance session still active?
+
+Has this student already been marked present?
+```
+
+These checks belong on the backend because the browser cannot be trusted to enforce them.
+
+---
+
+### Step 5 — Backend Talks to PostgreSQL
+
+The backend may need information from the database.
+
+For example:
+
+```text
+Backend
+   │
+   │ "Is ABC123 a valid active session?"
+   ▼
+PostgreSQL
+   │
+   │ "Yes."
+   ▼
+Backend
+```
+
+The backend can then use that information to continue processing the attendance request.
+
+---
+
+### Step 6 — Backend Talks to Canvas
+
+If the application needs to communicate with Canvas, the backend can make the appropriate Canvas API request:
+
+```text
+Backend
+   │
+   │ Canvas API request
+   ▼
+Canvas
+   │
+   │ response
+   ▼
+Backend
+```
+
+The exact Canvas operation will depend on how our team ultimately designs the application.
+
+---
+
+### Step 7 — Backend Responds to the Browser
+
+Once the backend has finished processing the request, it sends an HTTP response back to the browser.
+
+For example:
+
+```text
+Backend
+   │
+   │ HTTP response
+   │
+   │ { "success": true }
+   ▼
+Browser
+```
+
+The frontend JavaScript receives the response and displays:
+
+> **Attendance recorded!**
+
+The complete process therefore looks like:
+
+```text
+Student
+   │
+   │ enters attendance code
+   ▼
+Browser
+   │
+   │ POST /api/attendance
+   ▼
+Backend
+   │
+   ├── Authenticate user
+   │
+   ├── Check network requirements
+   │
+   ├── Validate attendance code
+   │
+   ├── Check attendance session
+   │
+   ├── Check for duplicate attendance
+   │
+   ├── Communicate with PostgreSQL
+   │
+   └── Communicate with Canvas when necessary
+   │
+   ▼
+Browser
+   │
+   ▼
+"Attendance recorded!"
+```
+
+This is the basic architecture of our attendance application.
+
+The next step is to define these interfaces more precisely and then begin implementing the individual components.
