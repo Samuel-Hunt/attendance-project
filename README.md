@@ -1,4 +1,4 @@
-# Web Development Fundamentals
+# I. WEB DEVELOPMENT FUNDAMENTALS
 
 Before we begin this project, we need to understand the fundamentals of web development; namely:
 
@@ -284,3 +284,235 @@ The resulting container therefore contains the software needed to run our applic
 Docker Container
       │
 ```
+
+# II. PROJECT ORCHESTRATION
+
+Now that we understand the basic technologies involved in a web application, we can start putting them together into **our actual project**.
+
+Our application has three main logical components:
+
+```text
+┌──────────────────┐
+│     FRONTEND     │
+│                  │
+│    HTML/CSS/JS   │
+└────────┬─────────┘
+         │
+         │ HTTP requests
+         ▼
+┌──────────────────┐
+│      BACKEND     │
+│                  │
+│   Node.js/Express│
+└────────┬─────────┘
+         │
+         │ Database queries
+         ▼
+┌──────────────────┐
+│     DATABASE     │
+│                  │
+│    PostgreSQL    │
+└──────────────────┘
+```
+
+The important idea is that these components have **different responsibilities**.
+
+* The **frontend** is what the student interacts with.
+* The **backend** contains the application's logic and makes decisions.
+* The **database** stores the application's persistent data.
+
+The frontend should not communicate directly with the database. The backend acts as the middleman.
+
+---
+
+## 1. Docker Containers
+
+We will use Docker to run the different programs our application needs.
+
+There will be **two Docker containers**:
+
+```text
+┌──────────────────────────────┐
+│       Node / Express         │
+│                              │
+│  ├── HTML                    │
+│  ├── CSS                     │
+│  ├── Frontend JavaScript     │
+│  └── Backend JavaScript      │
+│                              │
+└──────────────┬───────────────┘
+               │
+               │ SQL
+               ▼
+┌──────────────────────────────┐
+│          PostgreSQL          │
+│                              │
+│  ├── Students                │
+│  ├── Attendance sessions     │
+│  ├── Attendance records      │
+│  └── etc.                    │
+│                              │
+└──────────────────────────────┘
+```
+
+### Container 1: Node.js / Express
+
+This container runs our web application.
+
+It contains:
+
+* Node.js
+* Express
+* Our frontend files
+* Our backend JavaScript
+* `package.json`
+* The project's other Node.js dependencies
+
+### Container 2: PostgreSQL
+
+This container runs our database.
+
+It contains the data our application needs to store, such as:
+
+* Students
+* Attendance sessions
+* Attendance records
+* Other application data
+
+Why separate the database into its own container?
+
+Because **PostgreSQL and Node.js are completely different programs with different responsibilities**:
+
+```text
+Node.js
+   │
+   └── Executes JavaScript
+
+PostgreSQL
+   │
+   └── Stores and retrieves data
+```
+
+Docker Compose will eventually be used to start and connect these containers together.
+
+For now, however, we need to understand **how the components communicate**.
+
+---
+
+# 2. HTTP: How the Browser and Server Communicate
+
+We already know that the browser asks the server for a webpage.
+
+But how does it actually ask?
+
+The answer is **HTTP**.
+
+> **HTTP (Hypertext Transfer Protocol) is the protocol that defines how clients and servers communicate.**
+
+Conceptually:
+
+```text
+Browser
+   │
+   │ HTTP request
+   ▼
+Express / Node.js
+   │
+   │ HTTP response
+   ▼
+Browser
+```
+
+The browser sends an **HTTP request** to the server.
+
+The server processes that request and sends back an **HTTP response**.
+
+This is the basic communication pattern that our entire web application is built around.
+
+---
+
+# 3. HTTP Requests
+
+Suppose a student visits our website:
+
+```text
+http://attendance.example.com/
+```
+
+The browser needs to request the webpage from our server.
+
+Conceptually, the browser is saying:
+
+> "Hey server, give me `/`."
+
+This is an HTTP **GET request**.
+
+For example, Express could handle that request with:
+
+```javascript
+app.get("/", (req, res) => {
+    res.send("Hello!");
+});
+```
+
+The important idea is:
+
+```text
+GET /
+  │
+  ▼
+Express
+  │
+  ▼
+Run the appropriate function
+  │
+  ▼
+Send a response
+```
+
+The `/` is called the **path** or **route**.
+
+The `GET` tells the server **what kind of request** the browser is making.
+
+---
+
+# 4. HTTP Methods
+
+HTTP requests use different **methods** to indicate what the client wants to do.
+
+Some common methods are:
+
+* **GET** — request information
+* **POST** — send information to the server
+* **PUT/PATCH** — modify existing information
+* **DELETE** — delete information
+
+For example:
+
+```text
+GET /students
+```
+
+could mean:
+
+> "Give me information about students."
+
+Whereas:
+
+```text
+POST /api/attendance
+```
+
+could mean:
+
+> "I want to submit an attendance record."
+
+Our attendance application will primarily use requests such as **GET** and **POST**.
+
+---
+
+# 5. Sending Data to the Backend
+
+Our application needs to do more than simply display a webpage.
+
+Suppose the
