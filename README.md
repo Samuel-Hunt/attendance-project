@@ -781,188 +781,648 @@ It receives requests from the frontend, decides what should happen, communicates
 
 # 9. A Complete Attendance Attempt
 
-Now let's imagine that the entire system is already running.
+Now let's walk through how a student actually records attendance in our system.
 
-A student wants to record their attendance.
+The attendance process has several layers of verification.
 
-### Step 1 — Student Opens the Website
+The important idea is that **no single piece of information is trusted by itself**.
 
-The student navigates to the attendance website.
+We want to establish:
 
-The browser sends:
+1. The student is connected to the University's **eduroam network**.
+2. The student has accessed the correct **attendance session**.
+3. The student's **registered device** is participating in the session.
+4. The student knows the **student ID associated with that registered device**.
+5. The student is physically present in the classroom when the attendance QR code is scanned.
 
-```text
-Student
-   │
-   │ GET /
-   ▼
-Backend
-```
-
-Express receives the request.
-
-The server sends back the files needed for the webpage:
-
-```text
-index.html
-style.css
-script.js
-```
-
-The browser then uses those files to display the attendance page.
-
----
-
-### Step 2 — Student Enters the Code
-
-The student enters:
-
-```text
-ABC123
-```
-
-This is happening entirely in the browser.
-
-The frontend JavaScript detects that the student clicked **Submit**.
-
----
-
-### Step 3 — Frontend Sends the Attendance Request
-
-The frontend sends:
-
-```text
-Browser
-   │
-   │ POST /api/attendance
-   │
-   │ { "attendanceCode": "ABC123" }
-   ▼
-Backend
-```
-
-The backend now has the student's attendance request.
-
----
-
-### Step 4 — Backend Validates the Request
-
-The backend receives the request and begins checking whether the attendance should actually be recorded.
-
-For example:
-
-```text
-Is the user authenticated?
-
-Is the request coming from an allowed network?
-
-Is ABC123 a valid attendance code?
-
-Is the attendance session still active?
-
-Has this student already been marked present?
-```
-
-These checks belong on the backend because the browser cannot be trusted to enforce them.
-
----
-
-### Step 5 — Backend Talks to PostgreSQL
-
-The backend may need information from the database.
-
-For example:
-
-```text
-Backend
-   │
-   │ "Is ABC123 a valid active session?"
-   ▼
-PostgreSQL
-   │
-   │ "Yes."
-   ▼
-Backend
-```
-
-The backend can then use that information to continue processing the attendance request.
-
----
-
-### Step 6 — Backend Talks to Canvas
-
-If the application needs to communicate with Canvas, the backend can make the appropriate Canvas API request:
-
-```text
-Backend
-   │
-   │ Canvas API request
-   ▼
-Canvas
-   │
-   │ response
-   ▼
-Backend
-```
-
-The exact Canvas operation will depend on how our team ultimately designs the application.
-
----
-
-### Step 7 — Backend Responds to the Browser
-
-Once the backend has finished processing the request, it sends an HTTP response back to the browser.
-
-For example:
-
-```text
-Backend
-   │
-   │ HTTP response
-   │
-   │ { "success": true }
-   ▼
-Browser
-```
-
-The frontend JavaScript receives the response and displays:
-
-> **Attendance recorded!**
-
-The complete process therefore looks like:
+The overall process therefore looks like:
 
 ```text
 Student
    │
-   │ enters attendance code
+   │ Connects to eduroam
    ▼
-Browser
+University Network
    │
-   │ POST /api/attendance
+   │ Access attendance link
+   ▼
+Attendance Server
+   │
+   │ Verify network access
+   ▼
+Attendance Session
+   │
+   │ Student selects class/session
+   ▼
+Attendance Portal
+   │
+   │ Click "Begin Attendance"
+   ▼
+Dynamic QR Code
+   │
+   │ Changes every 10 seconds
+   ▼
+Student scans QR code
+   │
+   ▼
+Device Verification
+   │
+   │ Enter Student ID
    ▼
 Backend
    │
-   ├── Authenticate user
-   │
-   ├── Check network requirements
-   │
-   ├── Validate attendance code
-   │
-   ├── Check attendance session
-   │
-   ├── Check for duplicate attendance
-   │
-   ├── Communicate with PostgreSQL
-   │
-   └── Communicate with Canvas when necessary
-   │
-   ▼
-Browser
-   │
-   ▼
-"Attendance recorded!"
+   ├── Verify QR code is still valid
+   ├── Verify device is registered
+   ├── Verify device belongs to that account
+   ├── Verify Student ID matches the registered device
+   └── Record attendance
 ```
 
-This is the basic architecture of our attendance application.
+---
 
-The next step is to define these interfaces more precisely and then begin implementing the individual components.
+## Step 1 — Student Connects to eduroam
+
+Before the student can begin the attendance process, their device must be connected to the University's **eduroam network**.
+
+The student receives or accesses a link that points to our attendance server.
+
+The important security property here is that this link is only accessible when the student's device is connected to the appropriate network.
+
+Conceptually:
+
+```text
+Student Device
+      │
+      │ Connected to eduroam
+      ▼
+University Network
+      │
+      │ Access attendance server
+      ▼
+Attendance Server
+```
+
+The server can therefore use the network connection as the **first layer of verification**.
+
+This does not yet prove that the student is inside the classroom.
+
+It only establishes:
+
+> **"This device is connected to the University's authorized network."**
+
+---
+
+## Step 2 — Student Opens the Attendance Portal
+
+Once the student's network connection has been verified, the link takes them to the attendance portal.
+
+The portal can display information such as:
+
+```text
+┌─────────────────────────────────┐
+│       Canvas Attendance         │
+│                                 │
+│       CS XXX — Computer         │
+│       Networks                  │
+│                                 │
+│       Session: October 8        │
+│       2:00 PM — 3:15 PM         │
+│                                 │
+│       [ Begin Attendance ]      │
+└─────────────────────────────────┘
+```
+
+At this point, the student has been verified as being on the appropriate network, but **attendance has not yet been recorded**.
+
+The student must explicitly begin the attendance process.
+
+---
+
+## Step 3 — Student Begins the Attendance Session
+
+The student clicks:
+
+```text
+[ Begin Attendance ]
+```
+
+The backend then determines which attendance session is active.
+
+For example:
+
+```text
+Course: CS XXX
+
+Session:
+October 8, 2026
+2:00 PM — 3:15 PM
+
+Status:
+ACTIVE
+```
+
+The backend can then provide the student with the interface needed to participate in the attendance verification process.
+
+---
+
+## Step 4 — The Server Displays a Dynamic QR Code
+
+The attendance session uses a **dynamic QR code**.
+
+The QR code changes every **10 seconds**.
+
+For example:
+
+```text
+┌────────────────────────────┐
+│                            │
+│       █████████████        │
+│       ██ QR CODE ██        │
+│       █████████████        │
+│                            │
+│       Expires in: 7s       │
+│                            │
+└────────────────────────────┘
+```
+
+The important property is that the QR code is **short-lived**.
+
+Every 10 seconds:
+
+```text
+QR Code A
+    │
+    │ 10 seconds
+    ▼
+EXPIRES
+    │
+    ▼
+QR Code B
+    │
+    │ 10 seconds
+    ▼
+EXPIRES
+    │
+    ▼
+QR Code C
+```
+
+When a new QR code is generated, the previous QR code becomes invalid.
+
+Therefore:
+
+> **A QR code can only be used during its validity period.**
+
+This prevents a student from simply taking a picture of a QR code and attempting to use that same code later.
+
+The backend is responsible for determining whether a QR code is currently valid.
+
+The frontend should **never be trusted to determine whether a QR code is valid**.
+
+---
+
+## Step 5 — Student Scans the QR Code
+
+The student uses their registered device to scan the QR code displayed for the class.
+
+The QR code represents the student's participation in the current attendance session.
+
+Conceptually:
+
+```text
+                 Instructor / Classroom Display
+
+                         QR CODE
+                            │
+                            │
+                            ▼
+                     ┌─────────────┐
+                     │ QR Scanner  │
+                     └──────┬──────┘
+                            │
+                            │
+                            ▼
+                     Student Device
+```
+
+Scanning the QR code does **not** immediately record attendance.
+
+Instead, the scan triggers the next stage of the verification process.
+
+The backend receives the request and begins verifying the device and student identity.
+
+---
+
+## Step 6 — The Backend Verifies the QR Code
+
+When the QR code is scanned, the student's device sends the QR information to the backend.
+
+Conceptually:
+
+```text
+Student Device
+      │
+      │ QR code information
+      ▼
+Backend
+```
+
+The backend checks whether the QR code:
+
+* belongs to an active attendance session,
+* has not expired,
+* is the current valid QR code, and
+* has not already been used improperly.
+
+For example:
+
+```text
+QR Code
+   │
+   ▼
+Backend
+   │
+   ├── Is this QR code valid?
+   │
+   ├── Is the attendance session active?
+   │
+   ├── Has the QR code expired?
+   │
+   └── Is this the current QR code?
+```
+
+If the QR code has expired, the backend rejects the attempt.
+
+```text
+Student Device
+      │
+      │ Expired QR code
+      ▼
+Backend
+      │
+      ▼
+"QR code expired.
+Please scan the current code."
+```
+
+This means that **scanning a QR code alone is not sufficient to record attendance**.
+
+---
+
+## Step 7 — The Device Must Be Associated With an Account
+
+Our system allows a student account to have up to **three registered devices**.
+
+Conceptually:
+
+```text
+Student Account
+       │
+       ├── Device 1
+       │
+       ├── Device 2
+       │
+       └── Device 3
+```
+
+Each registered device is associated with **one student account**.
+
+The backend therefore maintains a relationship between:
+
+```text
+Student Account
+       │
+       │
+       ▼
+Registered Device
+```
+
+The exact identifier we will use to identify a device is **still to be determined**.
+
+A MAC address is one possibility, but we have not yet finalized the device-identification mechanism.
+
+The important requirement is that the system must have some reliable way to distinguish a registered device from an unregistered device.
+
+---
+
+## Step 8 — The Student Enters Their Student ID
+
+After successfully scanning the QR code, the student is prompted to enter their student ID.
+
+For example:
+
+```text
+┌────────────────────────────┐
+│     Verify Attendance      │
+│                            │
+│  Student ID:               │
+│  [____________________]    │
+│                            │
+│       [ Verify ]           │
+└────────────────────────────┘
+```
+
+The student enters their student ID and submits it.
+
+The browser sends the information to the backend.
+
+```text
+Student Device
+      │
+      │ Student ID
+      │ + device information
+      ▼
+Backend
+```
+
+---
+
+## Step 9 — Backend Verifies the Student/Device Relationship
+
+The backend now performs the important identity check.
+
+The system already knows which account the registered device belongs to.
+
+It then checks whether the submitted student ID belongs to that same account.
+
+Conceptually:
+
+```text
+Submitted Student ID
+        │
+        ▼
+     Backend
+        │
+        ├── Find student account
+        │
+        ├── Identify registered device
+        │
+        └── Compare relationships
+```
+
+For example:
+
+```text
+Student ID: 12345678
+       │
+       ▼
+Student Account A
+       │
+       ├── Device 1
+       ├── Device 2
+       └── Device 3
+```
+
+If the device belongs to Student Account A and the submitted student ID also belongs to Student Account A:
+
+```text
+Student ID
+     │
+     ▼
+Account A
+     ▲
+     │
+Registered Device
+```
+
+the verification succeeds.
+
+If the device belongs to Account A but the submitted student ID belongs to Account B:
+
+```text
+Student ID
+     │
+     ▼
+Account B
+
+Registered Device
+     │
+     ▼
+Account A
+```
+
+the verification fails.
+
+This prevents someone from simply entering the student ID of an absent student on their own registered device.
+
+In other words:
+
+> **The student ID must match the account to which the device is registered.**
+
+---
+
+## Step 10 — Attendance Is Recorded
+
+Only after all of the required verification steps succeed does the backend record attendance.
+
+The backend has now established:
+
+```text
+✓ Device is connected to eduroam
+
+✓ Student accessed the attendance session
+
+✓ QR code belongs to the active session
+
+✓ QR code has not expired
+
+✓ Device is registered
+
+✓ Device belongs to a specific student account
+
+✓ Submitted student ID belongs to that same account
+```
+
+The backend can then create the attendance record.
+
+Conceptually:
+
+```text
+Student
+   │
+   ▼
+eduroam verification
+   │
+   ▼
+Attendance session
+   │
+   ▼
+Dynamic QR code
+   │
+   ▼
+Device verification
+   │
+   ▼
+Student ID verification
+   │
+   ▼
+Attendance recorded
+```
+
+The backend may store information such as:
+
+```text
+Attendance Record
+
+student_id
+session_id
+device_id
+timestamp
+```
+
+The exact database schema will be determined separately.
+
+---
+
+## Step 11 — Backend Responds to the Browser
+
+After the attendance record has been successfully created, the backend sends a response to the student's browser.
+
+For example:
+
+```json
+{
+    "success": true,
+    "message": "Attendance recorded successfully."
+}
+```
+
+The frontend can then display:
+
+```text
+┌────────────────────────────┐
+│                            │
+│    ✓ Attendance Recorded   │
+│                            │
+│    You are marked present. │
+│                            │
+└────────────────────────────┘
+```
+
+If any verification step fails, the backend instead returns an appropriate error.
+
+For example:
+
+```text
+QR code expired
+```
+
+or:
+
+```text
+Device is not registered
+```
+
+or:
+
+```text
+Student ID does not match the registered device
+```
+
+---
+
+# Complete Attendance Flow
+
+The complete process can therefore be summarized as:
+
+```text
+┌───────────────────────┐
+│ Student connects to   │
+│      eduroam          │
+└───────────┬───────────┘
+            │
+            ▼
+┌───────────────────────┐
+│ Access attendance     │
+│        link           │
+└───────────┬───────────┘
+            │
+            ▼
+┌───────────────────────┐
+│ Network verification  │
+│       succeeds        │
+└───────────┬───────────┘
+            │
+            ▼
+┌───────────────────────┐
+│ Attendance session /  │
+│       portal          │
+└───────────┬───────────┘
+            │
+            │ Student clicks
+            │ "Begin Attendance"
+            ▼
+┌───────────────────────┐
+│ Dynamic QR code       │
+│      displayed        │
+└───────────┬───────────┘
+            │
+            │ Changes every
+            │ 10 seconds
+            ▼
+┌───────────────────────┐
+│ Student scans QR code │
+└───────────┬───────────┘
+            │
+            ▼
+┌───────────────────────┐
+│ Backend verifies QR   │
+│ code is still valid   │
+└───────────┬───────────┘
+            │
+            ▼
+┌───────────────────────┐
+│ Device verification   │
+│                       │
+│ Is this a registered  │
+│ device?               │
+└───────────┬───────────┘
+            │
+            ▼
+┌───────────────────────┐
+│ Student enters        │
+│      Student ID       │
+└───────────┬───────────┘
+            │
+            ▼
+┌───────────────────────┐
+│ Backend verifies that │
+│ Student ID belongs to │
+│ the account associated │
+│ with this device      │
+└───────────┬───────────┘
+            │
+            │ Verification succeeds
+            ▼
+┌───────────────────────┐
+│ Attendance recorded   │
+└───────────────────────┘
+```
+
+The key security principle is that **each step provides a different piece of evidence**.
+
+```text
+eduroam
+   │
+   └── "This device is on the authorized network."
+
+QR code
+   │
+   └── "This device is participating in the current
+        classroom attendance session."
+
+Registered device
+   │
+   └── "This device is associated with this student account."
+
+Student ID
+   │
+   └── "The person claiming this account knows the
+        student ID associated with the registered device."
+```
+
+The backend combines these checks before recording attendance.
+
+Most importantly, **the frontend never makes the final attendance decision**.
+
+The browser can display the QR code, scan it, collect the student's ID, and display the result, but the **backend is responsible for determining whether the attendance attempt is valid**.
