@@ -779,7 +779,7 @@ It receives requests from the frontend, decides what should happen, communicates
 
 ---
 
-# 9. A Complete Attendance Attempt
+# III. A Complete Attendance Attempt
 
 Now let's walk through how a student actually records attendance in our system.
 
