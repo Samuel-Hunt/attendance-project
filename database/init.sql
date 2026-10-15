@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS students (
+    id SERIAL PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    student_id VARCHAR(20) UNIQUE NOT NULL,
+    uk_id VARCHAR(20) UNIQUE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS attendance_sessions (
+   session_id SERIAL PRIMARY KEY,
+   course_id VARCHAR(20) NOT NULL,
+   code VARCHAR(10) NOT NULL,
+   expires_at TIMESTAMP NOT NULL,
+   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS attendance_records (
+    record_id SERIAL PRIMARY KEY,
+    session_id INT REFERENCES attendance_sessions(session_id),
+    student_id INT REFERENCES students(id),
+    device_id VARCHAR(50) NOT NULL,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
