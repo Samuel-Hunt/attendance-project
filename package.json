@@ -1,0 +1,25 @@
+{
+  "name": "attendance-project",
+  "version": "1.0.0",
+  "description": "Before we begin this project, we need to understand the fundamentals of web development; namely:",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Samuel-Hunt/attendance-project.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Samuel-Hunt/attendance-project/issues"
+  },
+  "homepage": "https://github.com/Samuel-Hunt/attendance-project#readme",
+  "dependencies": {
+    "dotenv": "^18.0.8",
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  }
+}
