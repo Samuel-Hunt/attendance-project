@@ -1,0 +1,9 @@
+POST http://localhost:9000/attendance_sessions
+Content-Type: application/json
+
+{
+    "session_id": 1,
+    "student_id": 9876543,
+    "date": "2023-10-01",
+    "status": "present"
+}
