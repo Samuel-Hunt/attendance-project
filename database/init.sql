@@ -9,7 +9,6 @@ CREATE TABLE IF NOT EXISTS students (
 CREATE TABLE IF NOT EXISTS attendance_sessions (
    session_id SERIAL PRIMARY KEY,
    course_id VARCHAR(20) NOT NULL,
-   code VARCHAR(10) NOT NULL,
    expires_at TIMESTAMP NOT NULL,
    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

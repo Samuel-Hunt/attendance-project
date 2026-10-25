@@ -75,11 +75,60 @@ app.get('/students/:id/records', async(req,res) => {
     }
 });
 
+//POST route for adding a new student to the database
+app.post('/students', async(req,res) => {
+    try {
+        // pulling student data from the request body
+        const { student_id, first_name, last_name, uk_id } = req.body;
+        // execution of the request
+        const result = await pool.query(
+            "INSERT INTO students (first_name, last_name, student_id, uk_id) VALUES ($1, $2, $3, $4) RETURNING *",
+            [first_name, last_name, student_id, uk_id]
+        );
+        // return query request
+        res.json(result.rows[0]);
+        // if an error occurs with the databse or query, catch the error
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
 
+app.post('/attendance_sessions', async(req,res) => {
+    try {
+        // pulling attendance session data from the request body
+        const { course_id } = req.body;
+        // execution of the request
+        const result = await pool.query(
+            "INSERT INTO attendance_sessions (course_id, expires_at) VALUES ($1, CURRENT_TIMESTAMP + INTERVAL '15 seconds') RETURNING *",
+            [course_id]
+        );
+        // return query request
+        res.json(result.rows[0]);
+        // if an error occurs with the databse or query, catch the error
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
 
-
-
-
+app.post('/attendance_records', async(req,res) => {
+    try {
+        // pulling attendance record data from the request body
+        const { session_id, student_id, device_id } = req.body;
+        // execution of the request
+        const result = await pool.query(
+            "INSERT INTO attendance_records (session_id, student_id, device_id) VALUES ($1, (SELECT id FROM students WHERE student_id = $2), $3) RETURNING *",
+            [session_id, student_id, device_id]
+        );
+        // return query request
+        res.json(result.rows[0]);
+        // if an error occurs with the databse or query, catch the error
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
 
 
 

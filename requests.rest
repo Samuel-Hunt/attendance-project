@@ -2,8 +2,14 @@ POST http://localhost:9000/attendance_sessions
 Content-Type: application/json
 
 {
+    "course_id": "CS498"
+}
+### Test a student check-in
+POST http://localhost:9000/attendance_records
+Content-Type: application/json
+
+{
     "session_id": 1,
-    "student_id": 9876543,
-    "date": "2023-10-01",
-    "status": "present"
+    "student_id": "9876543",
+    "device_id": "sam-iphone-15"
 }
