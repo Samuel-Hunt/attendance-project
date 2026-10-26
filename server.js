@@ -149,6 +149,17 @@ app.post('/attendance_records', async(req,res) => {
                 error: "Invalid check-in data provided. session_id must be a number, and student_id/device_id must be strings." 
             });
         }
+        // Check that the attendance session exists and has not expired
+        const sessionCheck = await pool.query(
+          "SELECT session_id FROM attendance_sessions WHERE session_id = $1 AND expires_at > CURRENT_TIMESTAMP",
+          [session_id]
+        );
+        
+        if (sessionCheck.rows.length === 0) {
+          return res.status(400).json({
+            error: "Attendance session does not exist or has expired"
+          });
+    }
         // execution of the request
         const result = await pool.query(
             "INSERT INTO attendance_records (session_id, student_id, device_id) VALUES ($1, (SELECT id FROM students WHERE student_id = $2), $3) RETURNING *",
