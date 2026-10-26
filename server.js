@@ -80,6 +80,22 @@ app.post('/students', async(req,res) => {
     try {
         // pulling student data from the request body
         const { student_id, first_name, last_name, uk_id } = req.body;
+
+        // Validate student information before saving
+if (
+    typeof student_id !== 'string' ||
+    typeof first_name !== 'string' ||
+    typeof last_name !== 'string' ||
+    typeof uk_id !== 'string' ||
+    !student_id.trim() ||
+    !first_name.trim() ||
+    !last_name.trim() ||
+    !uk_id.trim()
+) {
+    return res.status(400).json({
+        error: "All student fields are required and must be non-empty strings"
+    });
+}
         // execution of the request
         const result = await pool.query(
             "INSERT INTO students (first_name, last_name, student_id, uk_id) VALUES ($1, $2, $3, $4) RETURNING *",
