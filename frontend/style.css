@@ -1,0 +1,14 @@
+
+body {
+  background-color: #d50e0e;
+  font-family: Arial, sans-serif;
+}
+
+h1 {
+  color: #020203;
+}
+
+.card {
+  border-radius: 25px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
