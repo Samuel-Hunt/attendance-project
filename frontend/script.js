@@ -375,7 +375,7 @@ backButton.addEventListener("click", function() {
 });
 
 /* =========================================
-   PROGRESS INDICATOR
+   PROGRESS  INDICATOR
 ========================================= */
 
 function updateProgress(activeStep) {
