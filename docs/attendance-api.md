@@ -1,11 +1,12 @@
-# Attendance API
+# Attendance API Documentation
 
-File documenting how the frontend communicates with the server code [`server.js`].
-If API endpoints added to the server code, please update the document accordingly .
+File documenting how the frontend communicates with the server API code [`server.js`].
+Server also serves web files from `/frontend/public` at `/`, not part of this API. 
+If API endpoints added to the server code, please update the document accordingly.
 
 - **Address (local):** `http://localhost:9000`
 - **Login:** none yet
-- **Format:** send and receive only JSON. For POST requests, add the header `Content-Type: application/json`.
+- **Format:** send and receive only JSON(optimally). For POST requests, add the header `Content-Type: application/json`.
 
 ## Endpoints
 
@@ -141,8 +142,8 @@ These come from reading the code and need confirming or fixing by the team:
 
 - Every `500` error message says "Database connection failed", even for things like duplicate students or text over the length limits, may want to 
   have more specific error messages from the server for later troubleshooting.
+- Wrong URLs and broken JSON likely return an HTML page instead of JSON(maybe make everything return JSON for frontend handling?)
 
 From Al:
 - Checking in an unknown student may succeed with an empty student reference.
 - The same student can check in to a session more than once.
-- Wrong URLs and broken JSON likely return an HTML page instead of JSON(maybe make everything return JSON for frontend handling?)
