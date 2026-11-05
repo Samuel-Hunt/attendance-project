@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -233,6 +232,38 @@
                   type="button">
               Rescan QR Code
           </button>
+          
+          <!-- Attendance Override Request -->
+          <div id="overrideSection" class="d-none mt-3">
+
+              <h5>Request Attendance Override</h5>
+
+              <p>
+                  Your QR scan was unsuccessful.
+                  You may request manual attendance verification.
+              </p>
+
+              <label for="overrideStudentId" class="form-label">
+                  Student ID
+              </label>
+
+              <input
+                  type="text"
+                  id="overrideStudentId"
+                  class="form-control mb-2"
+                  placeholder="Enter Student ID"
+              >
+
+              <button
+                  id="submitOverrideButton"
+                  type="button"
+                  class="btn btn-warning">
+                  Submit Override Request
+              </button>
+
+              <p id="overrideMessage" class="mt-2"></p>
+
+          </div>
 
       </section>
 

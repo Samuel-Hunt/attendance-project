@@ -1,4 +1,3 @@
-
 /* =========================================
    AttendMe Student Portal
    Frontend JavaScript
@@ -28,6 +27,26 @@ const steps = document.querySelectorAll(".step");
 
 // Application state
 let demoVerified = false;
+
+// QR testing configuration
+const invalidTestQR =
+    "https://link.brawlstars.com/voucher/77bf3b55-ff33-4eeb-b67d-94fdd061ff82";
+
+let failedScanAttempts = 0;
+
+// Override elements
+const overrideSection =
+    document.getElementById("overrideSection");
+
+const overrideStudentId =
+    document.getElementById("overrideStudentId");
+
+const submitOverrideButton =
+    document.getElementById("submitOverrideButton");
+
+const overrideMessage =
+    document.getElementById("overrideMessage");
+
 
 /* =========================================
    STEP 1: STUDENT ID ENTRY
@@ -73,7 +92,6 @@ studentForm.addEventListener("submit", function(event) {
 
 });
 
-
 // Show error message
 function showError(message) {
 
@@ -84,6 +102,7 @@ function showError(message) {
     studentIdInput.focus();
 
 }
+
 
 /* =========================================
    STEP 2: DEVICE VERIFICATION (DEMO)
@@ -243,50 +262,58 @@ const demoReferences = new Map();
 
 function showDecodedQR(decodedText) {
 
-    // Compare QR contents
-    if (decodedText.trim() === validQR) {
+    const scannedQR = decodedText.trim();
 
-        const studentId = studentIdInput.value.trim();
+    // Preset invalid QR for testing
+    if (scannedQR === invalidTestQR) {
 
-        // Create a unique demo reference for
-        // each student/session combination
-        const recordKey = testSessionId + ":" + studentId;
+        failedScanAttempts++;
 
-        if (!demoReferences.has(recordKey)) {
-            const randomCode = Math.random()
-                .toString(36)
-                .substring(2, 8)
-                .toUpperCase();
+        showExpiredQR();
+    
+        if (failedScanAttempts >= 3) {
 
-            demoReferences.set(
-                recordKey,
-                "ATT-" + randomCode
-            );
+            // Show override request after 3 failed scans
+            overrideSection.classList.remove("d-none");
+
+            // Automatically fill in the Student ID
+            overrideStudentId.value = studentIdInput.value.trim();
+
+        } else {
+
+            overrideSection.classList.add("d-none");
+
         }
 
-        // Display successful session
-        qrSection.classList.add("d-none");
-        attendanceResult.classList.remove("d-none");
-
-        resultTitle.textContent = "Session Logged";
-
-        resultMessage.textContent =
-            "Attendance recorded (demo)." +
-            "\nSession ID: " + testSessionId +
-            "\nStudent ID: " + studentId +
-            "\nReference Code: " + demoReferences.get(recordKey);
-
-        resultMessage.style.whiteSpace = "pre-line";
-
-        successDetails.classList.add("d-none");
-        scanAgainButton.classList.add("d-none");
-
-    } else {
-
-        // Invalid or expired QR: rescan QR
-        showExpiredQR();
-
+        return;
     }
+
+    // Any other QR is considered valid (DEMO ONLY)
+    failedScanAttempts = 0;
+
+    const studentId = studentIdInput.value.trim();
+
+    const referenceCode =
+        "ATT-" +
+        Math.random().toString(36)
+            .substring(2, 8)
+            .toUpperCase();
+
+    qrSection.classList.add("d-none");
+    attendanceResult.classList.remove("d-none");
+
+    resultTitle.textContent = "Attendance Recorded";
+
+    resultMessage.textContent =
+        "Your attendance has been recorded (demo)." +
+        "\nStudent ID: " + studentId +
+        "\nReference Code: " + referenceCode;
+
+    resultMessage.style.whiteSpace = "pre-line";
+
+    successDetails.classList.add("d-none");
+    scanAgainButton.classList.add("d-none");
+    overrideSection.classList.add("d-none");
 }
 
 // Return to scanner without repeating ID entry
@@ -332,9 +359,8 @@ function showExpiredQR() {
     resultTitle.textContent = "QR Code Expired";
 
     resultMessage.textContent =
-        "This QR code is invalid or has expired. " +
-        "Please scan the latest QR code " +
-        "displayed by your professor.";
+        "QR scan unsuccessful. " +
+        "Please scan the QR code again.";
 
     resultMessage.style.whiteSpace = "normal";
 
@@ -343,6 +369,7 @@ function showExpiredQR() {
     scanAgainButton.classList.remove("d-none");
     scanAgainButton.textContent = "Rescan QR Code";
 }
+
 
 /* =========================================
    BACK BUTTON
@@ -374,6 +401,7 @@ backButton.addEventListener("click", function() {
 
 });
 
+
 /* =========================================
    PROGRESS  INDICATOR
 ========================================= */
@@ -397,3 +425,44 @@ function updateProgress(activeStep) {
     });
 
 }
+
+
+/* ======================================
+   ATTENDANCE OVERRIDE REQUEST (DEMO)
+====================================== */
+
+submitOverrideButton.addEventListener("click", function() {
+
+    const enteredId = overrideStudentId.value.trim();
+
+    if (enteredId === "") {
+        overrideMessage.textContent =
+            "Please enter your Student ID.";
+        overrideMessage.style.color = "red";
+        return;
+    }
+
+    // Store override request in browser
+    const requests = JSON.parse(
+        localStorage.getItem("attendanceOverrides") || "[]"
+    );
+
+    requests.push({
+        studentId: enteredId,
+        requestDate: new Date().toISOString(),
+        status: "Pending"
+    });
+
+    localStorage.setItem(
+        "attendanceOverrides",
+        JSON.stringify(requests)
+    );
+
+    overrideMessage.textContent =
+        "Override request submitted (demo). " +
+        "Your request is pending professor review.";
+
+    overrideMessage.style.color = "green";
+
+    submitOverrideButton.disabled = true;
+});
