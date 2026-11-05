@@ -105,7 +105,7 @@ Ubuntu Server
 
 The application and database run as separate services but operate together as one system.
 
-**Note:** This describes the intended deployment architecture. The existing Docker configuration requires modification before this architecture is fully operational.
+**Deployment Status:** The Docker Compose configuration has been implemented and tested on Ubuntu. The application and PostgreSQL database run as separate services managed by Docker Compose.
 
 ### 2.2 Frontend
 
@@ -936,6 +936,39 @@ For a fresh deployment, the operator must create a local `.env` file with the re
 
 The actual password must never be included in the README, Dockerfile, or committed configuration files.
 
+**Environment Configuration Template (`.env.example`)**
+
+The repository includes a file named `.env.example`. This file serves as a template containing the environment variables required by AttendMe.
+
+Unlike `.env`, `.env.example` does not contain actual credentials. Its database password is a placeholder that must be replaced by each developer.
+
+The template is committed to Git so that anyone cloning the repository receives the configuration structure without receiving another developer's private credentials.
+
+Each developer creates their own local `.env` file by copying the template:
+
+```bash
+cp .env.example .env
+```
+
+They then edit `.env` and replace the placeholder password with their own database password.
+
+**Independent Development Environments**
+
+Each developer runs their own independent AttendMe application and PostgreSQL database instance.
+
+Although developers use the same database configuration structure and initialization SQL file, their database contents are separate.
+
+For example:
+
+- Each developer has their own PostgreSQL container.
+- Each developer has their own `CS498` database.
+- Each database starts with the same table structure defined in `database/init.sql`.
+- Changes to one developer's database do not automatically affect another developer's database.
+
+Developers can therefore use the same PostgreSQL username, such as `postgres`, while configuring different passwords for their respective database instances.
+
+The `.env.example` file provides a consistent starting point, while each developer's `.env` file supplies their local configuration and credentials.
+
 ### 3.6 Docker Compose Configuration
 
 Docker Compose manages the AttendMe application and database services through the `docker-compose.yml` file located in the repository root.
@@ -1347,6 +1380,8 @@ This confirms that the initialization script executed and created the three tabl
 - `attendance_sessions`
 - `attendance_records`
 
+**Important:** The initialization script creates the database tables, but it does not populate them with student records. The database starts with an empty set of tables. Student records must be added separately through the application or another database-management method.
+
 **Important: Initialization Runs Only Once**
 
 The PostgreSQL initialization scripts are executed when the database data directory is initialized for the first time.
@@ -1407,27 +1442,23 @@ cd attendance-project
 
 Repository access must be configured before cloning if the repository is private.
 
-**2. Configure Environment Variables**
+**2: Configure Environment Variables**
 
-Create a local `.env` file in the repository root:
+Copy the provided environment configuration template:
+
+```bash
+cp .env.example .env
+```
+
+Open the newly created `.env` file:
 
 ```bash
 nano .env
 ```
 
-Add the required configuration:
+Replace the placeholder value for `DB_PASSWORD` with a password of your choice. Save the file before continuing.
 
-```text
-DB_USER=postgres
-DB_HOST=db
-DB_DATABASE=CS498
-DB_PASSWORD=<your-generated-password>
-DB_PORT=5432
-```
-
-Use a strong, unique database password.
-
-The `.env` file must remain local to the deployment and must not be committed to Git.
+The `.env` file contains the local database configuration and credentials required by Docker Compose and the AttendMe application. It must not be committed to Git.
 
 **3. Validate the Compose Configuration**
 
