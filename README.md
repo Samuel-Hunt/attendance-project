@@ -1,1428 +1,503 @@
-# I. WEB DEVELOPMENT FUNDAMENTALS
+### README Version 1.1
 
-Before we begin this project, we need to understand the fundamentals of web development; namely:
+# AttendMe — Deployment and Administration Guide
 
-1. **What is a webpage/web application?**
-2. **How does a web server “serve” that webpage, and what technologies are involved?**
+This README answers the question:
 
----
+> If someone cloned this repository onto a fresh Ubuntu server, how would they understand, configure, deploy, operate, and troubleshoot the actual AttendMe application?
 
-# What is a Web Application?
+## 1. Project Overview
 
-## 1. HTML
+AttendMe is a web-based attendance application designed to facilitate student attendance tracking and verification.
 
-When you visit a website, your computer is doing roughly this:
+The application consists of three primary components:
 
-```text
-Your Browser
-     │
-     │ "Give me this webpage"
-     ▼
-  Internet
-     │
-     ▼
-Someone else's Computer
-     │
-     │ "Here is the webpage"
-     ▼
-Returned to Your Browser
+- **Frontend:** A student-facing web interface built with HTML, CSS, and JavaScript.
+- **Backend:** A Node.js application using Express to serve the frontend, expose API endpoints, and process application requests.
+- **Database:** A PostgreSQL database used to store student information, attendance sessions, and attendance records.
+
+### Deployment Objective
+
+This project documents the deployment and administration of AttendMe on an Ubuntu Server environment.
+
+The intended deployment uses Docker Compose to manage two services:
+
+- **Application service:** Runs the Node.js/Express backend and serves the frontend.
+- **Database service:** Runs PostgreSQL and stores application data.
+
+The objective is to provide a reproducible deployment that can be configured, started, operated, and maintained on a fresh Ubuntu server.
+
+### Current Capabilities
+
+The existing backend provides the following functionality:
+
+- Serves the frontend's static HTML, CSS, and JavaScript files.
+- Registers students and retrieves student information.
+- Creates attendance sessions with expiration timestamps.
+- Retrieves attendance sessions associated with a course.
+- Records student attendance.
+- Retrieves attendance records associated with a student.
+- Stores application data in PostgreSQL.
+
+The backend exposes these capabilities through HTTP API endpoints, while PostgreSQL maintains the underlying application data.
+
+### Current Limitations
+
+The current implementation does not yet provide the complete intended attendance-verification workflow. In particular:
+
+- Real QR-code generation and verification are not implemented in the backend.
+- Secure device registration and verification are not implemented.
+- Backend authentication and authorization are not implemented.
+- Canvas integration is not implemented.
+- Some frontend functionality is simulated rather than connected to the backend API.
+
+This guide documents the application as it currently exists and distinguishes implemented functionality from planned features.
+
+## 2. System Architecture
+
+### 2.1 High-Level Architecture
+
+AttendMe consists of three primary components: a frontend, a backend application server, and a relational database.
+
+Each component has a distinct responsibility:
+
+- **Frontend:** Provides the user-facing web interface using HTML, CSS, and JavaScript.
+- **Backend:** Uses Node.js and Express to serve frontend files, expose HTTP API endpoints, process application requests, and communicate with the database.
+- **Database:** Uses PostgreSQL to persist student information, attendance sessions, and attendance records.
+
+The backend acts as the intermediary between the frontend and the database. The frontend communicates with the backend over HTTP, while the backend uses the PostgreSQL client library (`pg`) to execute SQL queries.
+
+#### Application Architecture
+
+```mermaid
+flowchart TD
+    A[Client / Web Browser]
+    B[Frontend - HTML, CSS, JavaScript]
+    C[Backend - Node.js / Express]
+    D[Database - PostgreSQL]
+
+    A <-->|HTTP| B
+    B <-->|HTTP API Requests| C
+    C <-->|SQL Queries / PostgreSQL| D
 ```
 
-But what exactly is a **"webpage"**?
+#### Deployment Architecture
 
-**HTML** is the basic structure and content of a webpage. A very basic example might look like this:
+The application is intended to run on an Ubuntu Server using Docker Compose. The deployment consists of two primary containers:
+
+1. **Application container:** Runs Node.js and Express, including the backend application logic and frontend static files.
+2. **Database container:** Runs PostgreSQL and stores persistent application data.
+
+Docker Compose manages both containers and provides a network through which they can communicate.
+
+```text
+Ubuntu Server
+└── Docker Compose
+    ├── Application Container
+    │   ├── Node.js
+    │   ├── Express
+    │   ├── Frontend files
+    │   └── Backend logic
+    │
+    └── Database Container
+        └── PostgreSQL
+```
+
+The application and database run as separate services but operate together as one system.
+
+**Note:** This describes the intended deployment architecture. The existing Docker configuration requires modification before this architecture is fully operational.
+
+### 2.2 Frontend
+
+#### HTML Structure
+
+HTML (HyperText Markup Language) defines the structure and content of the AttendMe frontend. It provides the elements that the browser interprets and displays to the user.
+
+The main frontend HTML files are located in `frontend/public/`.
+
+The primary page, `index.html`, contains the following major elements:
+
+- **Document declaration:** `<!DOCTYPE html>` identifies the document as modern HTML.
+- **Head:** Contains metadata, the page title, and references to external and local resources.
+- **Body:** Contains the visible content displayed to the user.
+- **Script references:** Load JavaScript files that provide interactive functionality.
+
+##### External and Local Resources
+
+The AttendMe frontend uses both externally hosted resources and locally stored files.
+
+Bootstrap is loaded from a Content Delivery Network (CDN), providing prebuilt CSS styling and JavaScript functionality.
+
+The application also loads its own stylesheet and JavaScript:
 
 ```html
-<h1>Canvas Attendance</h1>
+<link rel="stylesheet" href="style.css">
 
-<p>Enter your attendance code:</p>
-
-<input>
-
-<button>Submit</button>
+<script src="script.js"></script>
 ```
 
-This tells the browser:
+These relative paths reference files within `frontend/public/`, which are served by the Express application.
 
-* Put a large heading here.
-* Put some text here.
-* Put an input box here.
-* Put a button here.
+##### HTML and JavaScript Interaction
 
-The browser reads the HTML and turns it into an actual webpage.
+HTML elements can trigger JavaScript functions through event attributes.
 
-```text
-HTML
-  │
-  ▼
-Browser
-  │
-  ▼
-Webpage
-```
-
-This is why we need an **`index.html`** file in our GitHub repository.
-
----
-
-## 2. CSS
-
-HTML gives us the basic structure, but we need a way to control how that structure **looks**.
-
-This is where **CSS** comes in.
-
-For example, let's look at the HTML submit button again:
+For example, `index.html` contains:
 
 ```html
-<button>Submit</button>
+<button class="btn btn-primary" onclick="javaTest()">
+    Kachow!!!
+</button>
 ```
 
-CSS can tell the browser to make the button:
+When clicked, the button calls the JavaScript function `javaTest()`, which is defined in the frontend JavaScript.
 
-* Blue
-* 200px wide
-* Rounded
-* Centered
+This demonstrates how HTML provides the page structure while JavaScript implements interactive behavior.
 
-So essentially:
+##### Browser Resource Loading
 
-> **HTML dictates what is on the page; CSS controls how it looks.**
+When a client requests the AttendMe website, the browser receives the HTML document from Express. It then parses the document and requests the referenced CSS and JavaScript resources.
 
-This is why we need a **`style.css`** file in our GitHub repository.
+The browser uses these resources to style the page, execute its interactive functionality, and render the completed interface.
 
----
+This is an important distinction for troubleshooting AttendMe: if the page loads but looks wrong, we should investigate whether its CSS resources loaded successfully before assuming the HTML or Express server is broken.
 
-## 3. JavaScript
+#### CSS and Styling
 
-Because most webpages are interactive, browsers must be able to run **JavaScript** so the client can interact with the webpage.
+CSS (Cascading Style Sheets) controls the visual presentation of HTML elements, including colors, fonts, spacing, borders, and layout.
 
-For example, JavaScript could detect when the student clicks the **Submit** button and send their attendance code to our server.
+AttendMe uses both Bootstrap and custom CSS.
 
-The whole webpage architecture is starting to come together:
+**Bootstrap** is a frontend framework that provides prebuilt styling and reusable interface components. It is loaded externally through a Content Delivery Network (CDN).
 
-```text
-HTML
- │
- └── Build the webpage
-       │
-       ▼
-CSS
- │
- └── Control how it looks
-       │
-       ▼
-JavaScript
- │
- └── Make it interactive
+Custom CSS provides additional styling specific to the AttendMe application.
+
+##### Stylesheet Organization
+
+The frontend currently contains two HTML pages, each referencing its own custom stylesheet:
+
+| HTML Page | Custom Stylesheet |
+|---|---|
+| `index.html` | `style.css` |
+| `stu_index.html` | `style2.css` |
+
+Stylesheets are loaded through HTML `<link>` elements. For example:
+
+```html
+<link rel="stylesheet" href="style.css">
 ```
 
-This is why we need a **`script.js`** file in the GitHub repository.
+The browser requests the referenced stylesheet relative to the HTML document's location.
 
----
+##### CSS Selectors
 
-# How Does a Web Server "Serve" That Webpage?
+CSS rules use selectors to identify HTML elements and declarations to define their appearance.
 
-First, we have to understand that the client (more specifically, the client's browser) should **not be trusted to perform operations that require security or authority**.
+For example, from `style.css`:
 
-Let's see an example of this:
-
-```text
-┌────────────────────────────┐
-│      Canvas Attendance     │
-│                            │
-│      Code: [ ABC123 ]      │
-│                            │
-│          [ Submit ]        │
-└────────────────────────────┘
-```
-
-Let's say the student enters `ABC123`.
-
-But should the client's browser be allowed to directly access our server's database?
-
-**Absolutely not.**
-
-If this were the case, then the student could inspect **and modify** the JavaScript running in their browser.
-
-The browser is controlled by the user, so it should not be trusted with sensitive application logic, database access, or credentials.
-
-We therefore need another computer/program that acts as the trusted middleman: the **web server**.
-
-Essentially:
-
-> **The browser asks, but the server decides what to do.**
-
-```text
-Browser
-   │
-   │ "Here is attendance code ABC123"
-   ▼
-SERVER
-   │
-   ├── Validate the request
-   ├── Check authentication
-   ├── Check attendance code
-   ├── Talk to database
-   ├── Talk to Canvas
-   └── Record attendance
-```
-
-Let's say we write the backend of the server in JavaScript. We might have something like:
-
-```javascript
-if (attendanceCodeIsValid) {
-    recordAttendance();
+```css
+body {
+  background-color: #5a0ed5;
+  font-family: Arial, sans-serif;
 }
 ```
 
-But something has to actually **execute that JavaScript** on the server.
+The `body` selector targets the document's body element, while `background-color` and `font-family` specify its visual properties.
 
-That's what **Node.js** is:
+Class selectors, such as `.card`, target HTML elements that contain the corresponding class name.
 
-> **Node.js is a program that allows JavaScript code to be executed outside of a web browser.**
+##### Responsive Design
 
-Now the architecture is starting to make more sense:
+The student portal stylesheet (`style2.css`) includes media queries to adapt the interface to different screen sizes.
 
-```text
-                         INTERNET
-                             │
-              ┌──────────────┴──────────────┐
-              │                             │
-              ▼                             ▼
-       Student Browser                 Your Server
-              │                             │
-              │ JavaScript                  │ Node.js
-              │ runs here                   │ runs here
-              │                             │
-              ▼                             ▼
-          Frontend                       Backend
+For example:
+
+```css
+@media (max-width: 600px) {
+    .portal-wrapper {
+        margin: 20px 10px;
+    }
+}
 ```
 
-That's why we need a **`server.js`** file in our GitHub repository.
+This rule applies when the browser viewport is 600 pixels wide or narrower.
 
-`server.js` is simply our application code—the JavaScript that Node.js executes.
+### Student Portal (`stu_index.html`)
 
----
+The student portal provides the interface through which students begin the attendance-verification process.
 
-# Express
+Its HTML structure includes:
 
-For our Node.js program to actually behave like a web server, it needs to do things like:
+- A header identifying the AttendMe student portal.
+- A progress indicator showing the three intended attendance steps: Student ID, Device Verification, and QR Code Scanning.
+- A form that allows students to enter their university student ID.
+- An initially hidden device-verification section.
+- Status and message elements that JavaScript can update as the student progresses through the interface.
 
-* Listen for HTTP requests
-* Determine what URL the client requested
-* Determine what HTTP method was used
-* Execute the appropriate application logic
-* Send a response back to the client
+The student ID form uses the HTML `<form>` and `<input>` elements to collect user input. The form and its input field have unique IDs (`studentForm` and `studentId`) so that JavaScript can locate and interact with them.
 
-Node.js provides the ability to create a web server, but doing all of this directly with Node's built-in functionality can involve a lot of repetitive code.
+The device-verification section uses Bootstrap's `d-none` utility class to remain hidden initially. JavaScript can remove this class to display the section when appropriate.
 
-We therefore use a **web framework** to make this easier.
+**Important:** HTML defines the structure and input fields, but it does not independently verify a student's identity, register a device, or record attendance. Those behaviors require application logic, and any security-sensitive verification must be performed by the backend.
 
-This is what **Express** is.
+The student portal also contains three additional interface sections:
 
-> **Express is a web framework for Node.js that provides tools for building web servers and handling HTTP requests and responses.**
+**Device Verification**
 
-Conceptually:
+The device-verification section displays a verification status and provides buttons to begin verification or return to the previous step. Its current interface explicitly identifies the functionality as a demonstration; it does not perform real device verification.
 
-```text
-Node.js
-(runs JavaScript)
-      │
-      ▼
-server.js
-(our JavaScript code)
-      │
-      │ imports / uses
-      ▼
-Express
-(web framework)
+**QR Code Scanning**
+
+The QR-scanning section contains a `qr-reader` element where the QR scanner interface can be displayed. The page loads the external `html5-qrcode` JavaScript library (version 2.3.8) to provide browser-based QR-scanning functionality.
+
+The section also contains a button to initiate scanning and an element for displaying the scan result. The current page identifies this functionality as a demonstration and indicates that attendance is not yet recorded through the scanner.
+
+**Attendance Result**
+
+The attendance-result section provides elements for displaying the outcome of an attendance attempt. These include a result title, a result message, and an optional reference code.
+
+These sections establish the intended user interface for the attendance workflow. Their actual behavior depends on the JavaScript implementation and backend integration.
+
+#### JavaScript
+
+The student portal uses `frontend/public/script.js` to handle user interaction and control the attendance workflow.
+
+JavaScript accesses HTML elements through the DOM (Document Object Model). The DOM represents the HTML document as objects that JavaScript can inspect and modify.
+
+For example, `document.getElementById()` retrieves an HTML element using its ID, while `document.querySelector()` retrieves an element using a CSS selector.
+
+The frontend JavaScript currently handles the following operations:
+
+**Student ID Entry**
+
+- Listens for submission of the student ID form.
+- Prevents the browser's default form-submission behavior using `event.preventDefault()`.
+- Retrieves and trims the entered student ID.
+- Checks that the field is not empty.
+- Uses a regular expression to restrict input to letters, numbers, and hyphens.
+- Displays validation errors when the input is invalid.
+- Hides the student ID form and displays the device-verification section when the input passes validation.
+
+**Device Verification Demonstration**
+
+The current implementation simulates device verification using JavaScript's `setTimeout()` function.
+
+After a 1.5-second delay, the application displays a successful demo-verification status and advances to the QR-scanning section.
+
+This is not real device verification. The current implementation does not contact the backend or check whether the device is registered.
+
+**QR Code Scanning**
+
+The frontend uses the external `html5-qrcode` library to access the device camera and decode QR codes.
+
+The scanner is initialized when the student clicks the Scan QR Code button. When a QR code is successfully decoded, its contents are passed to a callback function.
+
+The application then stops the camera and processes the decoded value through its frontend JavaScript.
+
+**Frontend and Backend Separation**
+
+The frontend JavaScript is responsible for collecting input, controlling the interface, and handling browser-side operations. It must not be treated as the authority for student identity, device registration, or attendance verification.
+
+Those security-sensitive operations must be handled and validated by the backend.
+
+**QR Validation and Demo Attendance Results**
+
+The current QR-scanning implementation compares the decoded QR contents against a hardcoded value stored in the `validQR` variable.
+
+If the scanned contents match, the frontend:
+
+- Retrieves the entered student ID.
+- Combines the test session ID and student ID to create a unique key.
+- Generates a demonstration reference code if one does not already exist for that key.
+- Displays a simulated attendance-success message.
+
+The reference codes are stored in a JavaScript `Map` named `demoReferences`. This data exists only in browser memory and is not persisted to the database.
+
+If the scanned QR contents do not match the hardcoded value, the application displays an error message and allows the student to scan again. This comparison does not establish whether a QR code has actually expired.
+
+**Future Backend Integration**
+
+The JavaScript includes a `showAttendanceRecorded()` function intended to display a successful attendance result after the backend confirms that an attendance record has been created.
+
+However, the current frontend does not call this function. It also does not make HTTP requests to the Express backend.
+
+Consequently, the current demonstration does not authenticate students, verify registered devices, validate attendance sessions against the database, or persist attendance records through the student portal.
+
+**Progress Indicator and Navigation**
+
+The `updateProgress()` function updates the visual progress indicator by changing the active CSS class and the `aria-current` attribute on the corresponding step.
+
+The Back button returns the student to the ID-entry form and resets the demonstration's device-verification state.
+
+### 2.3 Backend
+
+The AttendMe backend is implemented using Node.js and Express. It is responsible for handling HTTP requests, executing application logic, and communicating with the PostgreSQL database.
+
+The main backend entry point is `server.js`, located in the project root.
+
+**Application Initialization**
+
+The backend imports the following modules:
+
+- `express`: Provides the framework used to create the HTTP application and define API routes.
+- `path`: Provides utilities for constructing filesystem paths.
+- `./db`: Imports the PostgreSQL connection pool defined in `db.js`.
+
+The Express application is initialized using `const app = express()`.
+
+**Middleware**
+
+The application registers two middleware functions:
+
+- `express.json()` parses incoming JSON request bodies and makes the resulting data available through `req.body`.
+- `express.static()` serves frontend files from the `frontend/public` directory.
+
+**Accessing Request Data**
+
+Express provides a `req` (request) object containing information sent by the client. The location of that information determines which property is used to access it:
+
+- `req.body` contains data submitted in the request body, commonly as JSON in POST requests. The `express.json()` middleware makes parsed JSON available here:
+
+```css
+POST /students
+Content-Type: application/json
+
+{
+    "student_id": "ABC123",
+    "first_name": "John",
+    "last_name": "Smith",
+    "uk_id": "jsmith"
+}
 ```
 
-Express is **not** a replacement for Node.js.
+- `req.params` contains values extracted from placeholders in the URL path. For example, `/students/ABC123` can match `/students/:id`, making `ABC123` available through `req.params.id`.
 
-Instead:
-
-* **Node.js** executes our JavaScript.
-* **Express** is a framework that our JavaScript uses to build the web server.
-* **`server.js`** is our own JavaScript application code.
-
----
-
-# Docker
-
-Eventually, we'll run our Node.js/Express application inside a Docker container.
-
-Conceptually, the container will contain:
-
-```text
-NODE.JS / EXPRESS CONTAINER
-────────────────────────────────
-
-├── Node.js
-│
-├── Express
-│
-├── package.json
-│
-├── frontend/
-│   ├── index.html
-│   ├── style.css
-│   └── script.js
-│
-└── server.js
-```
-
-The **Docker image** gives us Node.js.
-
-During the Docker image build, **npm** (Node's package manager) installs the project's dependencies, including Express.
-
-Our `package.json` tells npm which dependencies the project needs.
-
-The resulting container therefore contains the software needed to run our application:
-
-```text
-Docker Container
-      │
-```
-
-# II. PROJECT ORCHESTRATION
-
-Now that we understand the basic technologies involved in a web application, we can start putting them together into **our actual project**.
-
-Our application has three main logical components:
-
-```text
-┌──────────────────┐
-│     FRONTEND     │
-│                  │
-│    HTML/CSS/JS   │
-└────────┬─────────┘
-         │
-         │ HTTP requests
-         ▼
-┌──────────────────┐
-│      BACKEND     │
-│                  │
-│   Node.js/Express│
-└────────┬─────────┘
-         │
-         │ Database queries
-         ▼
-┌──────────────────┐
-│     DATABASE     │
-│                  │
-│    PostgreSQL    │
-└──────────────────┘
-```
-
-The important idea is that these components have **different responsibilities**.
-
-* The **frontend** is what the student interacts with.
-* The **backend** contains the application's logic and makes decisions.
-* The **database** stores the application's persistent data.
-
-The frontend should not communicate directly with the database. The backend acts as the middleman.
-
----
-
-# 1. Docker Containers
-
-We will use Docker to run the different programs our application needs.
-
-There will be **two Docker containers**:
-
-```text
-┌──────────────────────────────┐
-│       Node / Express         │
-│                              │
-│  ├── HTML                    │
-│  ├── CSS                     │
-│  ├── Frontend JavaScript     │
-│  └── Backend JavaScript      │
-│                              │
-└──────────────┬───────────────┘
-               │
-               │ SQL
-               ▼
-┌──────────────────────────────┐
-│          PostgreSQL          │
-│                              │
-│  ├── Students                │
-│  ├── Attendance sessions     │
-│  ├── Attendance records      │
-│  └── etc.                    │
-│                              │
-└──────────────────────────────┘
-```
-
-### Container 1: Node.js / Express
-
-This container runs our web application.
-
-It contains:
-
-* Node.js
-* Express
-* Our frontend files
-* Our backend JavaScript
-* `package.json`
-* The project's other Node.js dependencies
-
-### Container 2: PostgreSQL
-
-This container runs our database.
-
-It contains the data our application needs to store, such as:
-
-* Students
-* Attendance sessions
-* Attendance records
-* Other application data
-
-Why separate the database into its own container?
-
-Because **PostgreSQL and Node.js are completely different programs with different responsibilities**:
-
-```text
-Node.js
-   │
-   └── Executes JavaScript
-
-PostgreSQL
-   │
-   └── Stores and retrieves data
-```
-
-Docker Compose will eventually be used to start and connect these containers together.
-
-For now, however, we need to understand **how the components communicate**.
-
----
-
-# 2. HTTP: How the Browser and Server Communicate
-
-We already know that the browser asks the server for a webpage.
-
-But how does it actually ask?
-
-The answer is **HTTP**.
-
-> **HTTP (Hypertext Transfer Protocol) is the protocol that defines how clients and servers communicate.**
-
-Conceptually:
-
-```text
-Browser
-   │
-   │ HTTP request
-   ▼
-Express / Node.js
-   │
-   │ HTTP response
-   ▼
-Browser
-```
-
-The browser sends an **HTTP request** to the server.
-
-The server processes that request and sends back an **HTTP response**.
-
-This is the basic communication pattern that our entire web application is built around.
-
----
-
-# 3. HTTP Requests
-
-Suppose a student visits our website:
-
-```text
-http://attendance.example.com/
-```
-
-The browser needs to request the webpage from our server.
-
-Conceptually, the browser is saying:
-
-> "Hey server, give me `/`."
-
-This is an HTTP **GET request**.
-
-For example, Express could handle that request with:
-
-```javascript
-app.get("/", (req, res) => {
-    res.send("Hello!");
+```css
+app.get('/students/:id', (req, res) => {
+    const studentId = req.params.id;
 });
 ```
 
-The important idea is:
+- `req.query` contains values passed through URL query parameters. For example, `/students?id=ABC123` makes `ABC123` available through `req.query.id`.
 
-```text
-GET /
-  │
-  ▼
-Express
-  │
-  ▼
-Run the appropriate function
-  │
-  ▼
-Send a response
+```css
+GET /students?id=ABC123
+const studentId = req.query.id;
 ```
 
-The `/` is called the **path** or **route**.
+These properties allow backend routes to access information supplied by the frontend. The specific property used depends on how the client sends the information.
 
-The `GET` tells the server **what kind of request** the browser is making.
+**Frontend Hosting**
 
----
+The Express application serves the frontend directly from `frontend/public` using:
 
-# 4. HTTP Methods
-
-HTTP requests use different **methods** to indicate what the client wants to do.
-
-Some common methods are:
-
-* **GET** — request information
-* **POST** — send information to the server
-* **PUT/PATCH** — modify existing information
-* **DELETE** — delete information
-
-For example:
-
-```text
-GET /students
+```javascript
+app.use(express.static(path.join(__dirname, 'frontend', 'public')));
 ```
 
-could mean:
+This allows the browser to retrieve the application's HTML, CSS, and JavaScript files through HTTP requests handled by the same Express server that provides the backend API.
 
-> "Give me information about students."
+For example, the root URL (`/`) serves `index.html`, while `/stu_index.html` serves the student portal.
 
-Whereas:
+### API Routes and Request Handling
 
-```text
-POST /api/attendance
+The Express backend defines API routes that determine how incoming HTTP requests are handled. Each route specifies an HTTP method, a URL pattern, and the application logic to execute when a matching request arrives.
+
+For example, the application defines the following route:
+
+```javascript
+app.get('/students/:id', async(req, res) => {
+    try {
+        const student_ID = req.params.id;
+
+        const result = await pool.query(
+            "SELECT * FROM students WHERE student_id = $1",
+            [student_ID]
+        );
+
+        res.json(result.rows);
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
 ```
 
-could mean:
+This route handles HTTP GET requests to `/students/:id`, where `:id` is a URL parameter representing the requested student's university ID.
 
-> "I want to submit an attendance record."
+The request is processed as follows:
 
-Our attendance application will primarily use requests such as **GET** and **POST**.
+1. **Route matching:** Express matches the incoming GET request to `/students/:id`.
+2. **Parameter extraction:** `req.params.id` retrieves the student ID supplied in the URL.
+3. **Database query:** `pool.query()` executes a parameterized SQL query against the `students` table. The `$1` placeholder represents the value supplied separately in the second argument, helping prevent SQL injection.
+4. **Database results:** The `pg` library returns the query results. The `result.rows` property contains the matching database records.
+5. **HTTP response:** `res.json(result.rows)` sends the retrieved records back to the client as a JSON response.
 
----
+**Error Handling**
 
-# 5. Sending Data to the Backend
+The route uses `try` and `catch` blocks to handle errors during database operations.
 
-Our application needs to do more than simply display a webpage.
+- If the query succeeds, Express returns the resulting records as JSON.
+- If the query succeeds but finds no matching student, `result.rows` is an empty array (`[]`). The current implementation returns this array with HTTP status `200 OK`.
+- If the database operation fails, execution enters the `catch` block, logs the error on the server, and returns an HTTP `500 Internal Server Error` response.
 
-Suppose the student sees:
+This separation allows the backend to distinguish between a successful query that returns no records and an actual database operation failure.
 
-```text
-┌────────────────────────────┐
-│     Canvas Attendance      │
-│                            │
-│     Code: [ ABC123 ]       │
-│                            │
-│         [ Submit ]         │
-└────────────────────────────┘
+**Handling Queries That Return Multiple Records**
+
+The previous example demonstrates retrieving a student's information using a unique student ID. Because the `student_id` column has a UNIQUE constraint, this query can return at most one matching student record.
+
+However, not all database queries are limited to a single result. For example, a course can have multiple attendance sessions throughout a semester. The backend must therefore be able to retrieve and return multiple matching database records when necessary.
+
+The following example demonstrates how this works using the `GET /courses/:course_id/sessions` endpoint:
+
+**Returning Multiple Database Records**
+
+A SQL query using `SELECT` can return multiple rows when more than one database record matches the specified condition.
+
+For example, the following query retrieves all attendance sessions associated with a particular course:
+
+```sql
+SELECT * FROM attendance_sessions WHERE course_id = $1
 ```
 
-The student enters:
+If the course has three attendance sessions, PostgreSQL returns all three matching records.
 
-```text
-ABC123
+The `pg` library makes these records available through `result.rows`, which is an array of objects representing the returned database rows.
+
+For example, if CS498 has three attendance sessions, `result.rows` might contain:
+
+```javascript
+[
+    {
+        session_id: 1,
+        course_id: "CS498",
+        expires_at: "2026-11-02T10:15:00",
+        created_at: "2026-11-02T10:00:00"
+    },
+    {
+        session_id: 2,
+        course_id: "CS498",
+        expires_at: "2026-11-04T10:15:00",
+        created_at: "2026-11-04T10:00:00"
+    },
+    {
+        session_id: 3,
+        course_id: "CS498",
+        expires_at: "2026-11-06T10:15:00",
+        created_at: "2026-11-06T10:00:00"
+    }
+]
 ```
 
-and clicks **Submit**.
+These are illustrative records, not actual data from the database.
 
-The frontend JavaScript now needs to tell the backend:
+Depending on the query results:
 
-> "This student submitted attendance code ABC123."
+- No matching records: `result.rows` contains an empty array (`[]`).
+- One matching record: `result.rows` contains an array with one object.
+- Multiple matching records: `result.rows` contains an array with multiple objects.
 
-The browser can do this with a **POST request**:
+The backend then uses `res.json(result.rows)` to return the entire array to the client.
 
-```text
-POST /api/attendance
-```
-
-The request can contain data such as:
-
-```json
-{
-    "attendanceCode": "ABC123"
-}
-```
-
-The architecture now becomes:
-
-```text
-Student
-   │
-   │ enters ABC123
-   ▼
-Browser
-   │
-   │ JavaScript
-   │
-   │ POST /api/attendance
-   │ { "attendanceCode": "ABC123" }
-   ▼
-Express
-   │
-   │ backend logic
-   ▼
-PostgreSQL
-```
-
-This is one of the most important interfaces in our application:
-
-**the interface between the frontend and backend.**
-
----
-
-# 6. The Frontend/Backend API Contract
-
-The frontend and backend need to agree on **how they communicate**.
-
-The frontend developer does not need to know exactly how the backend validates attendance.
-
-The backend developer does not need to know exactly how the frontend button is styled.
-
-Instead, they need to agree on the interface between them.
-
-### Frontend → Backend
-
-When the user clicks **Submit**, what request will the frontend send?
-
-For example:
-
-```text
-POST /api/attendance
-```
-
-with:
-
-```json
-{
-    "attendanceCode": "ABC123"
-}
-```
-
-### Backend → Frontend
-
-Then we need to decide:
-
-> "What does the backend send back?"
-
-For example, successful attendance:
-
-```json
-{
-    "success": true,
-    "message": "Attendance recorded"
-}
-```
-
-Or failure:
-
-```json
-{
-    "success": false,
-    "message": "Invalid attendance code"
-}
-```
-
-Now both developers can work independently.
-
-The frontend developer knows:
-
-> "I need to send a POST request to `/api/attendance` with this JSON."
-
-The backend developer knows:
-
-> "My backend needs to accept POST `/api/attendance`, process the request, and return the agreed response."
-
-**That's an API contract.**
-
-And that's one of the most important things our team needs to establish.
-
----
-
-# 7. The Database Has a Similar Interface
-
-The backend also needs to communicate with the database.
-
-We need to decide:
-
-> "What information does the backend need from the database?"
-
-For example, the database might eventually have tables such as:
-
-```text
-students
-────────
-student_id
-name
-canvas_id
-
-attendance_sessions
-───────────────────
-session_id
-course_id
-code
-expires_at
-
-attendance_records
-───────────────────
-student_id
-session_id
-timestamp
-```
-
-These are **not the final schema**. They are simply an illustration of the kind of information our application may need to store.
-
-The database developer will design the actual PostgreSQL schema.
-
-**The backend developer does not need to know how every table is physically implemented.**
-
-However, the backend developer does need to know:
-
-> "What data can I ask the database for?"
-
-and:
-
-> "What data can I put into the database?"
-
-So there is another interface:
-
-```text
-Backend
-   │
-   │ SQL queries
-   ▼
-PostgreSQL
-```
-
----
-
-# 8. Two Communication Boundaries
-
-We now have several components communicating with each other.
-
-The important thing is that each communication boundary has its own interface.
-
-### Frontend ↔ Backend
-
-Communicate using:
-
-**HTTP / API**
-
-```text
-Frontend
-   │
-   │ HTTP
-   ▼
-Backend
-```
-
-### Backend ↔ Database
-
-Communicate using:
-
-**SQL / PostgreSQL connection**
-
-```text
-Backend
-   │
-   │ SQL
-   ▼
-Database
-```
-
-### Backend ↔ Canvas
-
-Communicate using:
-
-**Canvas API / HTTP**
-
-```text
-Backend
-   │
-   │ HTTP / API
-   ▼
-Canvas
-```
-
-So the backend becomes the **central middleman**:
-
-```text
-                         ┌──────────────┐
-                         │    Canvas    │
-                         └──────▲───────┘
-                                │
-                                │ API
-                                │
-┌──────────┐     HTTP      ┌────┴─────┐      SQL      ┌────────────┐
-│ Frontend │ ─────────────►│ Backend  │ ────────────►│ PostgreSQL │
-│          │ ◄─────────────│          │ ◄────────────│            │
-└──────────┘               └──────────┘              └────────────┘
-                               │
-                               │
-                        Authentication
-                         Validation
-                       Business Logic
-```
-
-The backend is therefore responsible for coordinating the major components of the application.
-
-It receives requests from the frontend, decides what should happen, communicates with other systems when necessary, and sends the appropriate response back to the frontend.
-
----
-
-# III. A Complete Attendance Attempt
-
-Now let's walk through how a student actually records attendance in our system.
-
-The attendance process has several layers of verification.
-
-The important idea is that **no single piece of information is trusted by itself**.
-
-We want to establish:
-
-1. The student is connected to the University's **eduroam network**.
-2. The student has accessed the correct **attendance session**.
-3. The student's **registered device** is participating in the session.
-4. The student knows the **student ID associated with that registered device**.
-5. The student is physically present in the classroom when the attendance QR code is scanned.
-
-The overall process therefore looks like:
-
-```text
-Student
-   │
-   │ Connects to eduroam
-   ▼
-University Network
-   │
-   │ Access attendance link
-   ▼
-Attendance Server
-   │
-   │ Verify network access
-   ▼
-Attendance Session
-   │
-   │ Student selects class/session
-   ▼
-Attendance Portal
-   │
-   │ Click "Begin Attendance"
-   ▼
-Dynamic QR Code
-   │
-   │ Changes every 10 seconds
-   ▼
-Student scans QR code
-   │
-   ▼
-Device Verification
-   │
-   │ Enter Student ID
-   ▼
-Backend
-   │
-   ├── Verify QR code is still valid
-   ├── Verify device is registered
-   ├── Verify device belongs to that account
-   ├── Verify Student ID matches the registered device
-   └── Record attendance
-```
-
----
-
-## Step 1 — Student Connects to eduroam
-
-Before the student can begin the attendance process, their device must be connected to the University's **eduroam network**.
-
-The student receives or accesses a link that points to our attendance server.
-
-The important security property here is that this link is only accessible when the student's device is connected to the appropriate network.
-
-Conceptually:
-
-```text
-Student Device
-      │
-      │ Connected to eduroam
-      ▼
-University Network
-      │
-      │ Access attendance server
-      ▼
-Attendance Server
-```
-
-The server can therefore use the network connection as the **first layer of verification**.
-
-This does not yet prove that the student is inside the classroom.
-
-It only establishes:
-
-> **"This device is connected to the University's authorized network."**
-
----
-
-## Step 2 — Student Opens the Attendance Portal
-
-Once the student's network connection has been verified, the link takes them to the attendance portal.
-
-The portal can display information such as:
-
-```text
-┌─────────────────────────────────┐
-│       Canvas Attendance         │
-│                                 │
-│       CS XXX — Computer         │
-│       Networks                  │
-│                                 │
-│       Session: October 8        │
-│       2:00 PM — 3:15 PM         │
-│                                 │
-│       [ Begin Attendance ]      │
-└─────────────────────────────────┘
-```
-
-At this point, the student has been verified as being on the appropriate network, but **attendance has not yet been recorded**.
-
-The student must explicitly begin the attendance process.
-
----
-
-## Step 3 — Student Begins the Attendance Session
-
-The student clicks:
-
-```text
-[ Begin Attendance ]
-```
-
-The backend then determines which attendance session is active.
-
-For example:
-
-```text
-Course: CS XXX
-
-Session:
-October 8, 2026
-2:00 PM — 3:15 PM
-
-Status:
-ACTIVE
-```
-
-The backend can then provide the student with the interface needed to participate in the attendance verification process.
-
----
-
-## Step 4 — The Server Displays a Dynamic QR Code
-
-The attendance session uses a **dynamic QR code**.
-
-The QR code changes every **10 seconds**.
-
-For example:
-
-```text
-┌────────────────────────────┐
-│                            │
-│       █████████████        │
-│       ██ QR CODE ██        │
-│       █████████████        │
-│                            │
-│       Expires in: 7s       │
-│                            │
-└────────────────────────────┘
-```
-
-The important property is that the QR code is **short-lived**.
-
-Every 10 seconds:
-
-```text
-QR Code A
-    │
-    │ 10 seconds
-    ▼
-EXPIRES
-    │
-    ▼
-QR Code B
-    │
-    │ 10 seconds
-    ▼
-EXPIRES
-    │
-    ▼
-QR Code C
-```
-
-When a new QR code is generated, the previous QR code becomes invalid.
-
-Therefore:
-
-> **A QR code can only be used during its validity period.**
-
-This prevents a student from simply taking a picture of a QR code and attempting to use that same code later.
-
-The backend is responsible for determining whether a QR code is currently valid.
-
-The frontend should **never be trusted to determine whether a QR code is valid**.
-
----
-
-## Step 5 — Student Scans the QR Code
-
-The student uses their registered device to scan the QR code displayed for the class.
-
-The QR code represents the student's participation in the current attendance session.
-
-Conceptually:
-
-```text
-                 Instructor / Classroom Display
-
-                         QR CODE
-                            │
-                            │
-                            ▼
-                     ┌─────────────┐
-                     │ QR Scanner  │
-                     └──────┬──────┘
-                            │
-                            │
-                            ▼
-                     Student Device
-```
-
-Scanning the QR code does **not** immediately record attendance.
-
-Instead, the scan triggers the next stage of the verification process.
-
-The backend receives the request and begins verifying the device and student identity.
-
----
-
-## Step 6 — The Backend Verifies the QR Code
-
-When the QR code is scanned, the student's device sends the QR information to the backend.
-
-Conceptually:
-
-```text
-Student Device
-      │
-      │ QR code information
-      ▼
-Backend
-```
-
-The backend checks whether the QR code:
-
-* belongs to an active attendance session,
-* has not expired,
-* is the current valid QR code, and
-* has not already been used improperly.
-
-For example:
-
-```text
-QR Code
-   │
-   ▼
-Backend
-   │
-   ├── Is this QR code valid?
-   │
-   ├── Is the attendance session active?
-   │
-   ├── Has the QR code expired?
-   │
-   └── Is this the current QR code?
-```
-
-If the QR code has expired, the backend rejects the attempt.
-
-```text
-Student Device
-      │
-      │ Expired QR code
-      ▼
-Backend
-      │
-      ▼
-"QR code expired.
-Please scan the current code."
-```
-
-This means that **scanning a QR code alone is not sufficient to record attendance**.
-
----
-
-## Step 7 — The Device Must Be Associated With an Account
-
-Our system allows a student account to have up to **three registered devices**.
-
-Conceptually:
-
-```text
-Student Account
-       │
-       ├── Device 1
-       │
-       ├── Device 2
-       │
-       └── Device 3
-```
-
-Each registered device is associated with **one student account**.
-
-The backend therefore maintains a relationship between:
-
-```text
-Student Account
-       │
-       │
-       ▼
-Registered Device
-```
-
-The exact identifier we will use to identify a device is **still to be determined**.
-
-A MAC address is one possibility, but we have not yet finalized the device-identification mechanism.
-
-The important requirement is that the system must have some reliable way to distinguish a registered device from an unregistered device.
-
----
-
-## Step 8 — The Student Enters Their Student ID
-
-After successfully scanning the QR code, the student is prompted to enter their student ID.
-
-For example:
-
-```text
-┌────────────────────────────┐
-│     Verify Attendance      │
-│                            │
-│  Student ID:               │
-│  [____________________]    │
-│                            │
-│       [ Verify ]           │
-└────────────────────────────┘
-```
-
-The student enters their student ID and submits it.
-
-The browser sends the information to the backend.
-
-```text
-Student Device
-      │
-      │ Student ID
-      │ + device information
-      ▼
-Backend
-```
-
----
-
-## Step 9 — Backend Verifies the Student/Device Relationship
-
-The backend now performs the important identity check.
-
-The system already knows which account the registered device belongs to.
-
-It then checks whether the submitted student ID belongs to that same account.
-
-Conceptually:
-
-```text
-Submitted Student ID
-        │
-        ▼
-     Backend
-        │
-        ├── Find student account
-        │
-        ├── Identify registered device
-        │
-        └── Compare relationships
-```
-
-For example:
-
-```text
-Student ID: 12345678
-       │
-       ▼
-Student Account A
-       │
-       ├── Device 1
-       ├── Device 2
-       └── Device 3
-```
-
-If the device belongs to Student Account A and the submitted student ID also belongs to Student Account A:
-
-```text
-Student ID
-     │
-     ▼
-Account A
-     ▲
-     │
-Registered Device
-```
-
-the verification succeeds.
-
-If the device belongs to Account A but the submitted student ID belongs to Account B:
-
-```text
-Student ID
-     │
-     ▼
-Account B
-
-Registered Device
-     │
-     ▼
-Account A
-```
-
-the verification fails.
-
-This prevents someone from simply entering the student ID of an absent student on their own registered device.
-
-In other words:
-
-> **The student ID must match the account to which the device is registered.**
-
----
-
-## Step 10 — Attendance Is Recorded
-
-Only after all of the required verification steps succeed does the backend record attendance.
-
-The backend has now established:
-
-```text
-✓ Device is connected to eduroam
-
-✓ Student accessed the attendance session
-
-✓ QR code belongs to the active session
-
-✓ QR code has not expired
-
-✓ Device is registered
-
-✓ Device belongs to a specific student account
-
-✓ Submitted student ID belongs to that same account
-```
-
-The backend can then create the attendance record.
-
-Conceptually:
-
-```text
-Student
-   │
-   ▼
-eduroam verification
-   │
-   ▼
-Attendance session
-   │
-   ▼
-Dynamic QR code
-   │
-   ▼
-Device verification
-   │
-   ▼
-Student ID verification
-   │
-   ▼
-Attendance recorded
-```
-
-The backend may store information such as:
-
-```text
-Attendance Record
-
-student_id
-session_id
-device_id
-timestamp
-```
-
-The exact database schema will be determined separately.
-
----
-
-## Step 11 — Backend Responds to the Browser
-
-After the attendance record has been successfully created, the backend sends a response to the student's browser.
-
-For example:
-
-```json
-{
-    "success": true,
-    "message": "Attendance recorded successfully."
-}
-```
-
-The frontend can then display:
-
-```text
-┌────────────────────────────┐
-│                            │
-│    ✓ Attendance Recorded   │
-│                            │
-│    You are marked present. │
-│                            │
-└────────────────────────────┘
-```
-
-If any verification step fails, the backend instead returns an appropriate error.
-
-For example:
-
-```text
-QR code expired
-```
-
-or:
-
-```text
-Device is not registered
-```
-
-or:
-
-```text
-Student ID does not match the registered device
-```
-
----
-
-# Complete Attendance Flow
-
-The complete process can therefore be summarized as:
-
-```text
-┌───────────────────────┐
-│ Student connects to   │
-│      eduroam          │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Access attendance     │
-│        link           │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Network verification  │
-│       succeeds        │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Attendance session /  │
-│       portal          │
-└───────────┬───────────┘
-            │
-            │ Student clicks
-            │ "Begin Attendance"
-            ▼
-┌───────────────────────┐
-│ Dynamic QR code       │
-│      displayed        │
-└───────────┬───────────┘
-            │
-            │ Changes every
-            │ 10 seconds
-            ▼
-┌───────────────────────┐
-│ Student scans QR code │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Backend verifies QR   │
-│ code is still valid   │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Device verification   │
-│                       │
-│ Is this a registered  │
-│ device?               │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Student enters        │
-│      Student ID       │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Backend verifies that │
-│ Student ID belongs to │
-│ the account associated │
-│ with this device      │
-└───────────┬───────────┘
-            │
-            │ Verification succeeds
-            ▼
-┌───────────────────────┐
-│ Attendance recorded   │
-└───────────────────────┘
-```
-
-The key security principle is that **each step provides a different piece of evidence**.
-
-```text
-eduroam
-   │
-   └── "This device is on the authorized network."
-
-QR code
-   │
-   └── "This device is participating in the current
-        classroom attendance session."
-
-Registered device
-   │
-   └── "This device is associated with this student account."
-
-Student ID
-   │
-   └── "The person claiming this account knows the
-        student ID associated with the registered device."
-```
-
-The backend combines these checks before recording attendance.
-
-Most importantly, **the frontend never makes the final attendance decision**.
-
-The browser can display the QR code, scan it, collect the student's ID, and display the result, but the **backend is responsible for determining whether the attendance attempt is valid**.
+This is particularly useful for AttendMe because a single course can have multiple attendance sessions throughout a semester.
