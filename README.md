@@ -501,3 +501,1279 @@ Depending on the query results:
 The backend then uses `res.json(result.rows)` to return the entire array to the client.
 
 This is particularly useful for AttendMe because a single course can have multiple attendance sessions throughout a semester.
+
+## 3. Deployment and Infrastructure
+
+This section documents how the AttendMe application is packaged, configured, and deployed on an Ubuntu server using Docker and Docker Compose.
+
+The deployment consists of two primary services:
+
+- **Application service:** Runs the Node.js/Express backend and serves the frontend.
+- **Database service:** Runs PostgreSQL and stores application data.
+
+Docker provides an isolated environment for each service, while Docker Compose manages their configuration, networking, storage, and lifecycle.
+
+The objective is to provide a reproducible deployment that can be established on another Ubuntu server without manually installing Node.js, npm, or PostgreSQL on the host operating system.
+
+### 3.1 Deployment Architecture
+
+The deployed application uses the following architecture:
+
+```text
+                    Client Browser
+                          |
+                          | HTTP
+                          | Port 9000
+                          |
+                 Ubuntu Server (VM)
+                          |
+                    Docker Engine
+                          |
+              Docker Compose Network
+                    /           \
+                   /             \
+                  v               v
+          Application          Database
+           Container           Container
+          attendme_app        cs498_postgres
+          Node.js/Express     PostgreSQL 16
+             Port 9000          Port 5432
+                  |                 ^
+                  |                 |
+                  +-----------------+
+                    Internal Docker
+                       Network
+```
+
+The browser communicates with the application through the Ubuntu server's published port 9000. The Express backend communicates with PostgreSQL through the internal Docker network using the database service name `db` and port `5432`.
+
+The database port is not published to the Ubuntu host. External clients therefore access the application through Express rather than connecting directly to PostgreSQL.
+
+This separation provides a clear division of responsibilities:
+
+- The browser interacts with the frontend and application API.
+- Express handles HTTP requests and application logic.
+- PostgreSQL stores and retrieves application data.
+- Docker provides the runtime environments for the application and database.
+- Docker Compose coordinates the services and their shared resources.
+
+### 3.2 Docker Fundamentals
+
+Docker is used to package and run the AttendMe application and its database in isolated environments called containers.
+
+Several Docker concepts are important to understanding the deployment.
+
+**Docker Images**
+
+An image is a packaged template used to create containers. It contains the filesystem, software, dependencies, and configuration required to run a particular application.
+
+For AttendMe, two images are used:
+
+- `node:22-bookworm-slim`: An official Node.js image used as the foundation for the application image.
+- `postgres:16-alpine`: An official PostgreSQL image used to run the database.
+
+The application image is built specifically for AttendMe using the project's Dockerfile. The PostgreSQL image is obtained from the official PostgreSQL image repository rather than built from a custom Dockerfile.
+
+**Docker Containers**
+
+A container is a running instance of an image.
+
+The AttendMe deployment creates two containers:
+
+- `attendme_app`: Runs the Node.js/Express application.
+- `cs498_postgres`: Runs the PostgreSQL database server.
+
+Containers provide isolated runtime environments, allowing the application and database to operate independently while communicating over a shared Docker network.
+
+A container can be stopped, restarted, or removed without necessarily removing the image or persistent data associated with it.
+
+**Docker Compose Services**
+
+Docker Compose provides a way to define and manage multiple related containers through a single YAML configuration file.
+
+A Compose service describes how a particular application component should run. Its configuration can specify:
+
+- Which image to use or how to build one.
+- Environment variables.
+- Port mappings.
+- Storage mounts.
+- Restart policies.
+- Dependencies on other services.
+
+The AttendMe deployment defines two services: `app` and `db`.
+
+A service is the logical configuration managed by Compose, while a container is the actual running instance created from that configuration.
+
+### 3.3 Application Dockerfile
+
+The application Dockerfile defines how the custom AttendMe image is constructed.
+
+The Dockerfile is located in the root of the repository and contains:
+
+```dockerfile
+# Start with an image that already contains Node.js 22
+FROM node:22-bookworm-slim
+
+# Set the working directory inside the container
+WORKDIR /app
+
+# Copy package files first
+COPY package*.json ./
+
+# Install application dependencies
+RUN npm ci
+
+# Copy the rest of the application into the container
+COPY . .
+
+# Document the port used by the application
+EXPOSE 9000
+
+# Start the AttendMe application
+CMD ["npm", "start"]
+```
+
+Each instruction contributes to the construction or startup of the application container.
+
+**FROM**
+
+```dockerfile
+FROM node:22-bookworm-slim
+```
+
+`FROM` specifies the base image used to construct the new image.
+
+The `node:22-bookworm-slim` image provides an existing Linux environment with Node.js 22 and npm installed.
+
+Using this image avoids having to manually install Node.js and npm inside a custom Linux image.
+
+The `bookworm-slim` designation identifies a slim Debian-based image, which provides a smaller base environment than a full Debian image.
+
+**WORKDIR**
+
+```dockerfile
+WORKDIR /app
+```
+
+`WORKDIR` establishes the working directory inside the image.
+
+Subsequent Dockerfile instructions that use relative paths operate from this directory unless another working directory is specified.
+
+If `/app` does not already exist, Docker creates it.
+
+This is a directory inside the container's filesystem, not a directory on the Ubuntu host.
+
+**COPY package*.json ./**
+
+```dockerfile
+COPY package*.json ./
+```
+
+`COPY` transfers files from the Docker build context into the image.
+
+The first argument specifies the source files, while the second argument specifies their destination.
+
+In this instruction:
+
+- `package*.json` matches package-related JSON files, including `package.json` and `package-lock.json`.
+- `./` represents the current working directory inside the image, which is `/app`.
+
+These files are copied separately from the rest of the application because they define the application's dependencies.
+
+**RUN npm ci**
+
+```dockerfile
+RUN npm ci
+```
+
+`RUN` executes a command during the image build process.
+
+The `npm ci` command installs the application's dependencies using the versions recorded in `package-lock.json`.
+
+Unlike a typical `npm install`, `npm ci` is designed for clean, reproducible dependency installation. It uses the lock file to install the specified dependency tree rather than resolving a new dependency tree during each build.
+
+This requires a valid `package-lock.json` that is synchronized with `package.json`.
+
+Because the dependency files are copied before the rest of the source code, Docker can reuse the dependency-installation build layer when application source files change but the dependency files remain unchanged.
+
+For example, modifying `server.js` does not necessarily require npm to reinstall the application's dependencies.
+
+If `package.json` or `package-lock.json` changes, Docker must rebuild the dependency-installation layer.
+
+**COPY . .**
+
+```dockerfile
+COPY . .
+```
+
+This instruction copies the remaining files from the Docker build context into the image's current working directory.
+
+The two periods have different meanings:
+
+- The first `.` represents the build context on the Ubuntu host.
+- The second `.` represents the current working directory inside the image (`/app`).
+
+The build context is the directory made available to Docker during the image build. In this deployment, the Compose configuration uses `build: .`, so the repository root is the build context.
+
+The `.dockerignore` file determines which files and directories are excluded from that context.
+
+**EXPOSE 9000**
+
+```dockerfile
+EXPOSE 9000
+```
+
+`EXPOSE` documents the port that the application uses inside the container.
+
+AttendMe's Express server listens on port `9000`, so this instruction documents that port.
+
+Importantly, `EXPOSE` does not publish the port to the Ubuntu host. Publishing is configured separately through Docker Compose using the `ports` directive.
+
+**CMD ["npm", "start"]**
+
+```dockerfile
+CMD ["npm", "start"]
+```
+
+`CMD` specifies the default command executed when a container is started from the image.
+
+In this case, Docker runs `npm start`.
+
+The `start` script is defined in `package.json`:
+
+```json
+"scripts": {
+    "start": "node server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+}
+```
+
+Consequently, the startup sequence is:
+
+1. Docker starts the application container.
+2. The container executes `npm start`.
+3. npm executes `node server.js`.
+4. Node.js launches the Express application.
+5. Express begins listening on port `9000`.
+
+The `CMD` instruction does not execute during the image build. It executes when a container is started.
+
+### 3.4 Docker Build Context and .dockerignore
+
+When Docker builds an image, it receives a build context containing the files available to the Dockerfile's `COPY` instructions.
+
+For AttendMe, the build context is the repository root because the Compose configuration specifies:
+
+```yaml
+app:
+  build: .
+```
+
+Sending unnecessary files into the build context can increase build time, consume resources, and unintentionally include sensitive information.
+
+The `.dockerignore` file prevents selected files and directories from being included in the build context.
+
+The current `.dockerignore` contains:
+
+```text
+.env
+.git
+node_modules
+npm-debug.log*
+```
+
+Each entry serves a specific purpose:
+
+| Entry | Purpose |
+|---|---|
+| `.env` | Excludes database credentials and other environment-specific configuration. |
+| `.git` | Excludes Git repository metadata and history. |
+| `node_modules` | Excludes locally installed dependencies, which are installed inside the image using `npm ci`. |
+| `npm-debug.log*` | Excludes npm debug logs. |
+
+The `.dockerignore` file is similar in concept to `.gitignore`, but the two files control different processes.
+
+- `.gitignore` determines which files Git should ignore.
+- `.dockerignore` determines which files Docker should exclude from the build context.
+
+Both are necessary because ignoring a file in Git does not automatically exclude it from a Docker build.
+
+### 3.5 Environment Variables and .env
+
+The application and database require configuration values to communicate with each other.
+
+Rather than hardcoding database credentials and connection settings into application source code or the Dockerfile, AttendMe uses environment variables.
+
+Environment variables are configuration values made available to running processes through their environment.
+
+The project's `.env` file contains:
+
+```text
+DB_USER=postgres
+DB_HOST=db
+DB_DATABASE=CS498
+DB_PASSWORD=<your-generated-password>
+DB_PORT=5432
+```
+
+The password shown above is a placeholder. Each deployment must provide its own database password.
+
+The variables serve the following purposes:
+
+| Variable | Description |
+|---|---|
+| `DB_USER` | PostgreSQL username used by the application. |
+| `DB_HOST` | Hostname used by the application to locate PostgreSQL. |
+| `DB_DATABASE` | Name of the database used by AttendMe. |
+| `DB_PASSWORD` | Password used to authenticate with PostgreSQL. |
+| `DB_PORT` | Port on which PostgreSQL listens. |
+
+**How Node.js Accesses Environment Variables**
+
+The `db.js` module uses the `dotenv` package:
+
+```javascript
+require('dotenv').config();
+```
+
+The `dotenv` package reads the `.env` file and makes its values available through Node.js's `process.env` object.
+
+The PostgreSQL connection pool then uses these values:
+
+```javascript
+const pool = new Pool({
+    "host": process.env.DB_HOST,
+    "port": process.env.DB_PORT,
+    "user": process.env.DB_USER,
+    "password": process.env.DB_PASSWORD,
+    "database": process.env.DB_DATABASE,
+    "max": 20,
+    "idleTimeoutMillis": 30000,
+});
+```
+
+For example, `process.env.DB_HOST` retrieves the value assigned to `DB_HOST`.
+
+This allows the application to use different database credentials or connection settings without modifying its source code.
+
+**How Docker Compose Uses .env**
+
+Docker Compose also reads the project's `.env` file when processing its configuration.
+
+For example:
+
+```yaml
+POSTGRES_USER: ${DB_USER}
+POSTGRES_PASSWORD: ${DB_PASSWORD}
+POSTGRES_DB: ${DB_DATABASE}
+```
+
+The `${...}` syntax tells Compose to substitute the corresponding values from its environment, including values loaded from the project `.env` file.
+
+This is called variable interpolation.
+
+The Compose configuration also contains:
+
+```yaml
+env_file:
+  - .env
+```
+
+This instructs Compose to pass the variables defined in `.env` into the container's environment.
+
+These are related but distinct mechanisms:
+
+- Compose variable interpolation supplies values when Compose processes its YAML configuration.
+- `env_file` supplies variables to the container when it is created.
+- `dotenv` reads a file from within the Node.js application's runtime environment.
+- `process.env` provides Node.js access to environment variables.
+
+In the AttendMe deployment, Compose supplies the environment variables to the application container. Consequently, the application can access them through `process.env`.
+
+The `dotenv` package remains in the application because it is part of the existing backend configuration and can also support local development environments where variables are loaded from a file.
+
+**Database Hostname**
+
+The value of `DB_HOST` is:
+
+```text
+DB_HOST=db
+```
+
+This is important because the application and PostgreSQL run in separate containers.
+
+Inside the application container, `localhost` refers to the application container itself, not the PostgreSQL container.
+
+Docker Compose creates an internal network and provides service-name resolution through its internal DNS.
+
+Because the database service is named `db`, the application can use `db` as the database hostname.
+
+**Credential Protection**
+
+The `.env` file contains sensitive configuration and must not be committed to the Git repository.
+
+The repository's `.gitignore` contains:
+
+```text
+.env
+node_modules/
+npm-debug.log*
+```
+
+The `.env` file was previously tracked by Git, so it was removed from the Git index while preserving the local file:
+
+```bash
+git rm --cached .env
+```
+
+The `--cached` option removes the file from Git's index without deleting the local copy.
+
+The `.gitignore` entry prevents Git from tracking it again through ordinary additions.
+
+Removing a file from the current Git index does not remove its contents from previous Git commits. If a real credential was pushed to a repository, that credential should be treated as exposed and rotated.
+
+For a fresh deployment, the operator must create a local `.env` file with the required variables before starting the services.
+
+The actual password must never be included in the README, Dockerfile, or committed configuration files.
+
+### 3.6 Docker Compose Configuration
+
+Docker Compose manages the AttendMe application and database services through the `docker-compose.yml` file located in the repository root.
+
+The current configuration is:
+
+```yaml
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: cs498_postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE}
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - postgres_data:/var/lib/postgresql/data
+
+  app:
+    build: .
+    container_name: attendme_app
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "9000:9000"
+    depends_on:
+      - db
+
+volumes:
+  postgres_data:
+```
+
+The configuration defines two services: `db` and `app`.
+
+**Services**
+
+The `services` section defines the individual components managed by Docker Compose.
+
+Each service has its own configuration and creates a corresponding container.
+
+**Database Service**
+
+```yaml
+db:
+  image: postgres:16-alpine
+```
+
+The database service uses the official PostgreSQL 16 Alpine image.
+
+The `image` directive tells Compose which existing image to use. Docker downloads the image if it is not already available locally.
+
+This differs from the application service, which uses `build: .` to construct a custom image from the project's Dockerfile.
+
+```yaml
+container_name: cs498_postgres
+```
+
+This assigns the database container a specific name.
+
+Without an explicit container name, Compose normally generates one based on the project, service, and instance number.
+
+```yaml
+restart: unless-stopped
+```
+
+This configures the container's restart policy.
+
+The `unless-stopped` policy instructs Docker to restart the container when it exits unexpectedly or when Docker restarts, unless the container has been explicitly stopped.
+
+This helps the services remain available without requiring an administrator to manually restart them after every host restart.
+
+```yaml
+env_file:
+  - .env
+```
+
+This passes the variables in the `.env` file into the database container's environment.
+
+```yaml
+environment:
+  POSTGRES_USER: ${DB_USER}
+  POSTGRES_PASSWORD: ${DB_PASSWORD}
+  POSTGRES_DB: ${DB_DATABASE}
+```
+
+The PostgreSQL official image recognizes these environment variables during database initialization.
+
+- `POSTGRES_USER` specifies the initial PostgreSQL user.
+- `POSTGRES_PASSWORD` specifies that user's password.
+- `POSTGRES_DB` specifies the initial database to create.
+
+Compose substitutes the values using the project's environment configuration.
+
+**Application Service**
+
+```yaml
+app:
+  build: .
+```
+
+The application service uses `build: .` instead of `image:` because AttendMe requires its own custom image.
+
+The period specifies the repository root as the Docker build context. Docker looks for the Dockerfile there and executes its instructions to construct the application image.
+
+```yaml
+container_name: attendme_app
+```
+
+This assigns a fixed name to the application container.
+
+```yaml
+restart: unless-stopped
+```
+
+This configures the same restart policy used by the database service.
+
+```yaml
+env_file:
+  - .env
+```
+
+This supplies the database connection variables to the Node.js application.
+
+The application uses these values through `process.env` when establishing its PostgreSQL connection pool.
+
+```yaml
+ports:
+  - "9000:9000"
+```
+
+This publishes the application container's port to the Ubuntu host.
+
+The format is:
+
+```text
+HOST_PORT:CONTAINER_PORT
+```
+
+Therefore:
+
+- The first `9000` is the port exposed on the Ubuntu host.
+- The second `9000` is the port used by Express inside the application container.
+
+This allows clients to access the application through the Ubuntu server's IP address and port 9000.
+
+```yaml
+depends_on:
+  - db
+```
+
+This establishes a startup dependency between the application and database services.
+
+Compose starts the database service before starting the application service.
+
+However, basic `depends_on` controls startup ordering only. It does not guarantee that PostgreSQL has completed initialization or is ready to accept connections before the application starts.
+
+A database health check and readiness condition could be added in a future deployment improvement if startup timing becomes a problem.
+
+**Named Volume Declaration**
+
+```yaml
+volumes:
+  postgres_data:
+```
+
+This declares a named Docker volume called `postgres_data`.
+
+The volume is used by the database service to persist PostgreSQL's data independently of the database container's lifecycle.
+
+The distinction between named volumes and bind mounts is explained in Section 3.8.
+
+### 3.7 Docker Networking and Port Mapping
+
+Docker Compose creates a default network for the project when the services are started.
+
+In the AttendMe deployment, Compose created:
+
+```text
+attendance-project_default
+```
+
+Both the application and database containers are connected to this network.
+
+This allows the containers to communicate with each other without requiring manually assigned IP addresses.
+
+**Internal Service Discovery**
+
+Docker Compose provides internal DNS resolution for services on the same network.
+
+The database service is named:
+
+```yaml
+db:
+```
+
+Consequently, the application can reach PostgreSQL using:
+
+```text
+db:5432
+```
+
+Docker resolves the service name `db` to the current IP address of the database container.
+
+This is preferable to manually configuring a container IP because container IP addresses can change when containers are recreated.
+
+The application therefore uses:
+
+```text
+DB_HOST=db
+DB_PORT=5432
+```
+
+The internal communication path is:
+
+```text
+AttendMe Application Container
+             |
+             | DNS lookup for "db"
+             |
+       Docker DNS
+             |
+             v
+      PostgreSQL Container
+             |
+          Port 5432
+```
+
+**Host-to-Container Port Mapping**
+
+The application service publishes:
+
+```yaml
+ports:
+  - "9000:9000"
+```
+
+This creates a path from the Ubuntu host to the application container:
+
+```text
+External Client
+      |
+      | HTTP request
+      v
+Ubuntu Server:9000
+      |
+      | Docker port forwarding
+      v
+Application Container:9000
+      |
+      v
+Express Server
+```
+
+The current deployment reports the following mapping:
+
+```text
+0.0.0.0:9000->9000/tcp
+```
+
+The `0.0.0.0` address indicates that Docker publishes the port on all IPv4 network interfaces of the host.
+
+This makes the application reachable through the server's network interfaces, subject to firewall rules and network accessibility.
+
+The application can therefore be accessed using:
+
+```text
+http://<UBUNTU_SERVER_IP>:9000
+```
+
+**Why PostgreSQL's Port Is Not Published**
+
+The database service does not contain a `ports` directive.
+
+This is intentional.
+
+The application communicates with PostgreSQL through the internal Docker network, so publishing port 5432 to the Ubuntu host is unnecessary for normal application operation.
+
+Keeping the database port unpublished reduces unnecessary external exposure.
+
+The database remains accessible to other containers connected to the appropriate Docker network.
+
+**EXPOSE Versus ports**
+
+These two Docker configuration mechanisms serve different purposes:
+
+- `EXPOSE 9000` in the Dockerfile documents the port used by the application inside the container.
+- `ports: "9000:9000"` in Docker Compose publishes that port to the host.
+
+Using `EXPOSE` alone does not make the application accessible from outside the container.
+
+### 3.8 Storage, Volumes, and Database Initialization
+
+Containers have their own filesystem environments. However, data stored only inside a container's writable filesystem is not a reliable way to preserve application data across container removal and recreation.
+
+Docker provides storage mounts to allow data to exist independently of a container.
+
+AttendMe uses two different types of mounts:
+
+- A bind mount for the database initialization SQL file.
+- A named volume for PostgreSQL's persistent database files.
+
+**Bind Mounts**
+
+A bind mount maps a specific path on the host filesystem into a container.
+
+The database service contains:
+
+```yaml
+volumes:
+  - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+```
+
+The format is:
+
+```text
+HOST_PATH:CONTAINER_PATH
+```
+
+In this example:
+
+| Location | Description |
+|---|---|
+| `./database/init.sql` | SQL file located in the repository on the Ubuntu host. |
+| `/docker-entrypoint-initdb.d/init.sql` | Location inside the PostgreSQL container where initialization scripts are placed. |
+
+The relative host path begins from the project directory.
+
+This allows the PostgreSQL container to access the SQL file maintained in the Git repository without copying it into the PostgreSQL image.
+
+A bind mount is appropriate here because the source file is part of the project and is managed directly by the project developers.
+
+Changes made to the host file are reflected in the mounted file inside the container.
+
+However, changing the file does not automatically cause PostgreSQL to execute it again.
+
+**Named Volumes**
+
+The database service also contains:
+
+```yaml
+- postgres_data:/var/lib/postgresql/data
+```
+
+This maps a named Docker volume called `postgres_data` to PostgreSQL's data directory inside the container.
+
+Unlike a bind mount, a named volume does not require the operator to specify a particular host filesystem directory.
+
+Docker manages the volume's underlying storage location.
+
+The volume is declared at the top level of the Compose configuration:
+
+```yaml
+volumes:
+  postgres_data:
+```
+
+Docker creates the volume if it does not already exist.
+
+The named volume stores PostgreSQL's database files independently of the container.
+
+This means that removing and recreating the database container does not automatically delete the database contents.
+
+The two mount types are used for different purposes:
+
+| Feature | Bind Mount | Named Volume |
+|---|---|---|
+| Host source | Explicit filesystem path | Docker-managed volume |
+| Example | `./database/init.sql` | `postgres_data` |
+| Management | Project operator manages the host path | Docker manages the underlying storage |
+| Typical use here | Project initialization SQL file | PostgreSQL database files |
+
+Both types of mounts can provide data persistence, but named volumes are generally convenient for database storage because Docker manages their location and lifecycle.
+
+**PostgreSQL Initialization Scripts**
+
+The PostgreSQL official image supports automatic database initialization through the following directory:
+
+```text
+/docker-entrypoint-initdb.d/
+```
+
+During initial database setup, the image's entrypoint checks this directory and executes supported initialization scripts.
+
+AttendMe mounts its SQL file into this directory:
+
+```text
+/docker-entrypoint-initdb.d/init.sql
+```
+
+The initialization file creates the application's tables.
+
+During the first deployment, the PostgreSQL logs reported:
+
+```text
+running /docker-entrypoint-initdb.d/init.sql
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+```
+
+This confirms that the initialization script executed and created the three tables:
+
+- `students`
+- `attendance_sessions`
+- `attendance_records`
+
+**Important: Initialization Runs Only Once**
+
+The PostgreSQL initialization scripts are executed when the database data directory is initialized for the first time.
+
+If the named volume already contains an initialized database, PostgreSQL does not automatically rerun the scripts on subsequent container starts.
+
+For example, restarting the database container does not recreate the tables or reapply `init.sql`.
+
+This behavior is important when modifying the initialization SQL file.
+
+Changes to `init.sql` will not automatically alter an existing database. Existing databases must be updated using appropriate SQL migrations or other database administration procedures.
+
+**Data Persistence and Volume Removal**
+
+The named volume remains available when containers are stopped or removed using:
+
+```bash
+docker compose down
+```
+
+However, the following command also removes the Compose-managed named volumes:
+
+```bash
+docker compose down -v
+```
+
+This can permanently delete the PostgreSQL data stored in `postgres_data`.
+
+The `-v` option should therefore be used carefully and only when intentionally removing persistent database data.
+
+For normal shutdown and redeployment, use `docker compose down` without `-v`.
+
+### 3.9 Deployment Procedure
+
+The following procedure describes how to deploy AttendMe on a fresh Ubuntu server.
+
+**Prerequisites**
+
+The server should have:
+
+- A supported Ubuntu installation.
+- Docker Engine installed and running.
+- Docker Compose available through the Docker CLI.
+- Git installed.
+- Access to the private AttendMe repository.
+- Network access to retrieve the required Docker images.
+
+The deployment documented here was tested on Ubuntu 26.04.1 LTS with Docker Engine 29.8.1 and Docker Compose 5.5.1.
+
+**1. Clone the Repository**
+
+Clone the repository onto the Ubuntu server and enter the project directory:
+
+```bash
+git clone <REPOSITORY_SSH_URL>
+cd attendance-project
+```
+
+Repository access must be configured before cloning if the repository is private.
+
+**2. Configure Environment Variables**
+
+Create a local `.env` file in the repository root:
+
+```bash
+nano .env
+```
+
+Add the required configuration:
+
+```text
+DB_USER=postgres
+DB_HOST=db
+DB_DATABASE=CS498
+DB_PASSWORD=<your-generated-password>
+DB_PORT=5432
+```
+
+Use a strong, unique database password.
+
+The `.env` file must remain local to the deployment and must not be committed to Git.
+
+**3. Validate the Compose Configuration**
+
+Before building or starting the services, validate the Compose configuration:
+
+```bash
+docker compose config --quiet
+```
+
+This checks whether Compose can parse and resolve the configuration.
+
+A successful execution produces no output and returns exit status `0`.
+
+This helps identify configuration and interpolation problems before attempting deployment.
+
+**4. Build the Application Image**
+
+Build the custom AttendMe application image:
+
+```bash
+docker compose build app
+```
+
+Compose reads the `build` configuration for the `app` service and executes the repository's Dockerfile.
+
+The resulting image contains Node.js, the application source code, and the installed npm dependencies.
+
+The PostgreSQL image does not need a custom build because Compose uses the official `postgres:16-alpine` image.
+
+**5. Start the Services**
+
+Start both services in detached mode:
+
+```bash
+docker compose up -d
+```
+
+Compose creates the required resources and starts the containers.
+
+During the initial deployment, this includes:
+
+- Pulling the PostgreSQL image if it is not available locally.
+- Creating the default project network.
+- Creating the named PostgreSQL volume.
+- Starting the database container.
+- Initializing PostgreSQL if its data directory is empty.
+- Executing the initialization SQL file.
+- Starting the AttendMe application container.
+
+The `-d` option runs the containers in the background rather than keeping the terminal attached to their output.
+
+**6. Verify Container Status**
+
+Check the status of the services:
+
+```bash
+docker compose ps
+```
+
+Both services should report a running status.
+
+The application should show a port mapping similar to:
+
+```text
+0.0.0.0:9000->9000/tcp
+```
+
+The PostgreSQL service should show port `5432/tcp` without a host port mapping.
+
+**7. Access the Application**
+
+From a browser that can reach the Ubuntu server, navigate to:
+
+```text
+http://<UBUNTU_SERVER_IP>:9000
+```
+
+The application's availability depends on the server's network connectivity and firewall configuration.
+
+### 3.10 Deployment Verification and Testing
+
+After deployment, several checks can be performed to confirm that the containers started successfully, PostgreSQL initialized correctly, and the application can communicate with the database.
+
+**Checking Application Logs**
+
+Run:
+
+```bash
+docker compose logs app
+```
+
+The application logs should contain:
+
+```text
+Server is running on port 9000
+```
+
+This confirms that the container executed the npm startup script and launched the Express application.
+
+The application startup sequence can also be seen in the logs:
+
+```text
+> attendance-project@1.0.0 start
+> node server.js
+```
+
+**Checking Database Logs**
+
+Run:
+
+```bash
+docker compose logs db
+```
+
+During initial initialization, the logs should indicate that PostgreSQL:
+
+- Initialized its database cluster.
+- Created the configured database.
+- Executed `/docker-entrypoint-initdb.d/init.sql`.
+- Created the application's tables.
+- Completed initialization.
+- Started the PostgreSQL server and became ready to accept connections.
+
+The initial deployment produced three successful `CREATE TABLE` messages.
+
+**Inspecting Database Tables**
+
+The database can be accessed directly using PostgreSQL's command-line client inside the running database container.
+
+Run:
+
+```bash
+docker compose exec db psql -U postgres -d CS498 -c '\dt'
+```
+
+Command breakdown:
+
+- `docker compose exec db` executes a command inside the running database service's container.
+- `psql` launches the PostgreSQL command-line client.
+- `-U postgres` specifies the database user.
+- `-d CS498` selects the database.
+- `-c '\dt'` executes the command to list database tables and then exits.
+
+The expected result includes:
+
+```text
+ Schema |        Name         | Type  |  Owner
+--------+---------------------+-------+----------
+ public | attendance_records  | table | postgres
+ public | attendance_sessions | table | postgres
+ public | students            | table | postgres
+```
+
+This verifies that the three expected tables exist in the initialized database.
+
+**Testing the Application API**
+
+The application can also be tested using `curl`, which sends HTTP requests directly to the server.
+
+For example:
+
+```bash
+curl -i http://localhost:9000/students/NOT_A_REAL_ID
+```
+
+This sends an HTTP GET request to the `GET /students/:id` endpoint.
+
+The request uses a deliberately nonexistent student ID.
+
+The expected response is:
+
+```text
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+
+[]
+```
+
+The response demonstrates several things:
+
+1. The request successfully reached the Express application.
+2. Express matched the request to the student lookup route.
+3. The backend extracted the student ID from the URL.
+4. The backend executed its parameterized SQL query through the PostgreSQL connection pool.
+5. PostgreSQL successfully processed the query.
+6. No matching student record was found.
+7. Express returned the empty result array as JSON with HTTP status `200 OK`.
+
+An empty array is expected in this test because the requested student ID does not exist.
+
+This is a successful database communication test, not an application error.
+
+The test verifies the application-to-database communication path in addition to basic HTTP connectivity.
+
+### 3.11 Container Administration and Troubleshooting
+
+Docker Compose provides several commands for inspecting and managing the deployed services.
+
+**Viewing Running Containers**
+
+```bash
+docker compose ps
+```
+
+Displays the services, their containers, status, and published ports.
+
+**Viewing Application Logs**
+
+```bash
+docker compose logs app
+```
+
+Displays logs generated by the AttendMe application.
+
+**Viewing Database Logs**
+
+```bash
+docker compose logs db
+```
+
+Displays PostgreSQL startup, initialization, and database logs.
+
+**Following Logs in Real Time**
+
+```bash
+docker compose logs -f
+```
+
+The `-f` option follows the logs as new output is generated.
+
+This is useful when troubleshooting application requests or database connection problems.
+
+Use `Ctrl+C` to stop following the output. This does not stop the containers.
+
+**Opening a Shell Inside a Container**
+
+```bash
+docker compose exec app sh
+```
+
+Opens a shell inside the running application container.
+
+Similarly:
+
+```bash
+docker compose exec db sh
+```
+
+Opens a shell inside the database container.
+
+These commands are useful for inspecting the container environment and diagnosing issues from within the container.
+
+**Restarting Services**
+
+```bash
+docker compose restart
+```
+
+Restarts the running services without removing their containers or named volumes.
+
+**Stopping the Deployment**
+
+```bash
+docker compose down
+```
+
+Stops and removes the Compose-managed containers and default network.
+
+The named PostgreSQL volume is preserved.
+
+The deployment can subsequently be started again using:
+
+```bash
+docker compose up -d
+```
+
+**Rebuilding the Application Image**
+
+If application source code or dependencies change, rebuild the application image:
+
+```bash
+docker compose build app
+```
+
+Then recreate the application container using:
+
+```bash
+docker compose up -d
+```
+
+Docker can reuse cached build layers when their inputs have not changed, reducing unnecessary work during subsequent builds.
+
+**Docker Socket Permissions**
+
+Docker commands communicate with the Docker daemon through its Unix socket:
+
+```text
+/var/run/docker.sock
+```
+
+On the deployment server, the socket is owned by `root` and the `docker` group.
+
+A user who is not a member of that group may receive a permission-denied error when running Docker commands without elevated privileges.
+
+One option is to prefix commands with `sudo`.
+
+Alternatively, an administrator can add the deployment user to the Docker group:
+
+```bash
+sudo usermod -aG docker <USERNAME>
+```
+
+The user must start a new login session before the updated group membership becomes active.
+
+Membership in the Docker group effectively grants root-level control over the host because the Docker daemon can create containers with extensive access to the host system.
+
+This should be considered a security decision rather than merely a convenience setting.
+
+**Common Troubleshooting Areas**
+
+| Problem | Possible cause | Useful diagnostic |
+|---|---|---|
+| Docker permission denied | User lacks permission to access the Docker socket | `groups` and `ls -l /var/run/docker.sock` |
+| Application container exits | Startup command or application error | `docker compose logs app` |
+| Database container exits | PostgreSQL configuration or initialization failure | `docker compose logs db` |
+| Application cannot connect to PostgreSQL | Incorrect credentials, hostname, or database settings | Inspect `.env` without exposing the password and review both service logs |
+| Database tables are missing | Initialization script did not execute or the database was already initialized | `docker compose logs db` and `psql` |
+| Application is inaccessible externally | Incorrect port mapping, firewall rules, or network connectivity | `docker compose ps` and test connectivity to port 9000 |
+| Changes to `init.sql` do not affect existing tables | PostgreSQL has already initialized its data directory | Use appropriate SQL migrations or database administration procedures |
+
+**Database Data Protection**
+
+The `postgres_data` volume contains persistent application data.
+
+Removing the database container does not automatically remove this volume.
+
+However, deleting the volume can permanently destroy the database contents.
+
+In particular:
+
+```bash
+docker compose down -v
+```
+
+removes the named volumes associated with the Compose project.
+
+This command should not be used during ordinary deployment maintenance unless the database data is intentionally being discarded.
+
+Production or long-term deployments should also implement a database backup and recovery procedure rather than relying solely on Docker volume persistence.
