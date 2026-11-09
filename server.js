@@ -180,11 +180,71 @@ app.post('/attendance_records', async(req,res) => {
 });
 
 
+// DELETE routes
 
+// DELETE route for removing a student by UK_ID
+app.delete('/students/:UK_ID', async(req,res) => {
+    try {
+        const UK_ID = req.params.UK_ID;
+        const result = await pool.query(
+            "DELETE FROM students WHERE UK_ID = $1 RETURNING *",
+            [UK_ID]
+        );
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Student not found" });
+        }
+        res.json({ message: "Student deleted successfully", student: result.rows[0] });
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
 
+// DELETE route for removing an attendance session
+app.delete('/attendance_sessions/:session_id', async(req, res) => {
+    try {
+        const session_id = req.params.session_id;
 
+        const result = await pool.query(
+            "DELETE FROM attendance_sessions WHERE session_id = $1 RETURNING *",
+            [session_id]
+        );
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Session not found" });
+        }
+        res.json({ message: "Session deleted successfully", session: result.rows[0] });
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
+
+// DELETE route for removing a specific attendance record
+// finds a record based on session and student, and deletes specific record
+app.delete('/attendance_sessions/:session_id/students/:UK_ID', async(req, res) => {
+    try {
+        const { session_id, UK_ID } = req.params;
+        
+        const result = await pool.query(
+            `DELETE FROM attendance_records 
+             WHERE session_id = $1 
+             AND student_id = (SELECT id FROM students WHERE UK_ID = $2) 
+             RETURNING *`,
+            [session_id, UK_ID]
+        );
+        
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Check-in record not found for this student in this session" });
+        }
+        
+        res.json({ message: "Student check-in removed", deletedRecord: result.rows[0] });
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
 
 app.listen(9000, () => {
-    console.log("Server is running on port 9000");
+    console.log("=== SERVER RESTARTED: NEW ROUTES ACTIVE ===");
 });
 

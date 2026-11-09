@@ -1,15 +1,60 @@
+### -------------------------------------------------
+### 1. POST ROUTES (Create the Data)
+### -------------------------------------------------
+
+### Add a new student
+POST http://localhost:9000/students
+Content-Type: application/json
+
+{
+    "first_name": "Samuel",
+    "last_name": "Hunt",
+    "UK_ID": "12345678",
+    "linkblue_id": "shun222"
+}
+
+### Create a new attendance session for the capstone class
 POST http://localhost:9000/attendance_sessions
 Content-Type: application/json
 
 {
     "course_id": "CS498"
 }
-### Test a student check-in
+
+### Submit an attendance check-in (Make sure session 1 exists and hasn't expired! You may need to run this within 15 seconds of the session creation based on your expires_at logic)
 POST http://localhost:9000/attendance_records
 Content-Type: application/json
 
 {
-    "session_id": 1,
-    "student_id": "9876543",
-    "device_id": "sam-iphone-15"
+    "session_id": 2,
+    "UK_ID": "12345678",
+    "device_id": "macbook-air-sam"
 }
+
+### -------------------------------------------------
+### 2. GET ROUTES (Read the Data)
+### -------------------------------------------------
+
+### Get student profile by UK_ID
+GET http://localhost:9000/students/12345678
+
+### Get all attendance sessions for CS498
+GET http://localhost:9000/courses/CS498/sessions
+
+### Get all check-in records for a specific student by UK_ID
+GET http://localhost:9000/students/12345678/records
+
+
+### -------------------------------------------------
+### 3. DELETE ROUTES (Remove the Data & Test Cascades)
+### -------------------------------------------------
+
+### Remove a specific student's check-in from a specific session
+### (Your active record is tied to session 2, not session 1)
+DELETE http://localhost:9000/attendance_sessions/2/students/12345678
+
+### Delete an entire attendance session (Cascade Test)
+DELETE http://localhost:9000/attendance_sessions/1
+
+### Delete a student (Cascade Test: Automatically deletes remaining records)
+DELETE http://localhost:9000/students/12345678
