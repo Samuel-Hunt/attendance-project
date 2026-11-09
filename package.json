@@ -4,7 +4,8 @@
   "description": "Before we begin this project, we need to understand the fundamentals of web development; namely:",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "start": "node server.js",
+  "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
     "type": "git",

@@ -1,1428 +1,1810 @@
-# I. WEB DEVELOPMENT FUNDAMENTALS
+### README Version 1.1
 
-Before we begin this project, we need to understand the fundamentals of web development; namely:
+# AttendMe — Deployment and Administration Guide
 
-1. **What is a webpage/web application?**
-2. **How does a web server “serve” that webpage, and what technologies are involved?**
+This README answers the question:
 
----
+> If someone cloned this repository onto a fresh Ubuntu server, how would they understand, configure, deploy, operate, and troubleshoot the actual AttendMe application?
 
-# What is a Web Application?
+## 1. Project Overview
 
-## 1. HTML
+AttendMe is a web-based attendance application designed to facilitate student attendance tracking and verification.
 
-When you visit a website, your computer is doing roughly this:
+The application consists of three primary components:
 
-```text
-Your Browser
-     │
-     │ "Give me this webpage"
-     ▼
-  Internet
-     │
-     ▼
-Someone else's Computer
-     │
-     │ "Here is the webpage"
-     ▼
-Returned to Your Browser
+- **Frontend:** A student-facing web interface built with HTML, CSS, and JavaScript.
+- **Backend:** A Node.js application using Express to serve the frontend, expose API endpoints, and process application requests.
+- **Database:** A PostgreSQL database used to store student information, attendance sessions, and attendance records.
+
+### Deployment Objective
+
+This project documents the deployment and administration of AttendMe on an Ubuntu Server environment.
+
+The intended deployment uses Docker Compose to manage two services:
+
+- **Application service:** Runs the Node.js/Express backend and serves the frontend.
+- **Database service:** Runs PostgreSQL and stores application data.
+
+The objective is to provide a reproducible deployment that can be configured, started, operated, and maintained on a fresh Ubuntu server.
+
+### Current Capabilities
+
+The existing backend provides the following functionality:
+
+- Serves the frontend's static HTML, CSS, and JavaScript files.
+- Registers students and retrieves student information.
+- Creates attendance sessions with expiration timestamps.
+- Retrieves attendance sessions associated with a course.
+- Records student attendance.
+- Retrieves attendance records associated with a student.
+- Stores application data in PostgreSQL.
+
+The backend exposes these capabilities through HTTP API endpoints, while PostgreSQL maintains the underlying application data.
+
+### Current Limitations
+
+The current implementation does not yet provide the complete intended attendance-verification workflow. In particular:
+
+- Real QR-code generation and verification are not implemented in the backend.
+- Secure device registration and verification are not implemented.
+- Backend authentication and authorization are not implemented.
+- Canvas integration is not implemented.
+- Some frontend functionality is simulated rather than connected to the backend API.
+
+This guide documents the application as it currently exists and distinguishes implemented functionality from planned features.
+
+## 2. System Architecture
+
+### 2.1 High-Level Architecture
+
+AttendMe consists of three primary components: a frontend, a backend application server, and a relational database.
+
+Each component has a distinct responsibility:
+
+- **Frontend:** Provides the user-facing web interface using HTML, CSS, and JavaScript.
+- **Backend:** Uses Node.js and Express to serve frontend files, expose HTTP API endpoints, process application requests, and communicate with the database.
+- **Database:** Uses PostgreSQL to persist student information, attendance sessions, and attendance records.
+
+The backend acts as the intermediary between the frontend and the database. The frontend communicates with the backend over HTTP, while the backend uses the PostgreSQL client library (`pg`) to execute SQL queries.
+
+#### Application Architecture
+
+```mermaid
+flowchart TD
+    A[Client / Web Browser]
+    B[Frontend - HTML, CSS, JavaScript]
+    C[Backend - Node.js / Express]
+    D[Database - PostgreSQL]
+
+    A <-->|HTTP| B
+    B <-->|HTTP API Requests| C
+    C <-->|SQL Queries / PostgreSQL| D
 ```
 
-But what exactly is a **"webpage"**?
+#### Deployment Architecture
 
-**HTML** is the basic structure and content of a webpage. A very basic example might look like this:
+The application is intended to run on an Ubuntu Server using Docker Compose. The deployment consists of two primary containers:
+
+1. **Application container:** Runs Node.js and Express, including the backend application logic and frontend static files.
+2. **Database container:** Runs PostgreSQL and stores persistent application data.
+
+Docker Compose manages both containers and provides a network through which they can communicate.
+
+```text
+Ubuntu Server
+└── Docker Compose
+    ├── Application Container
+    │   ├── Node.js
+    │   ├── Express
+    │   ├── Frontend files
+    │   └── Backend logic
+    │
+    └── Database Container
+        └── PostgreSQL
+```
+
+The application and database run as separate services but operate together as one system.
+
+**Deployment Status:** The Docker Compose configuration has been implemented and tested on Ubuntu. The application and PostgreSQL database run as separate services managed by Docker Compose.
+
+### 2.2 Frontend
+
+#### HTML Structure
+
+HTML (HyperText Markup Language) defines the structure and content of the AttendMe frontend. It provides the elements that the browser interprets and displays to the user.
+
+The main frontend HTML files are located in `frontend/public/`.
+
+The primary page, `index.html`, contains the following major elements:
+
+- **Document declaration:** `<!DOCTYPE html>` identifies the document as modern HTML.
+- **Head:** Contains metadata, the page title, and references to external and local resources.
+- **Body:** Contains the visible content displayed to the user.
+- **Script references:** Load JavaScript files that provide interactive functionality.
+
+##### External and Local Resources
+
+The AttendMe frontend uses both externally hosted resources and locally stored files.
+
+Bootstrap is loaded from a Content Delivery Network (CDN), providing prebuilt CSS styling and JavaScript functionality.
+
+The application also loads its own stylesheet and JavaScript:
 
 ```html
-<h1>Canvas Attendance</h1>
+<link rel="stylesheet" href="style.css">
 
-<p>Enter your attendance code:</p>
-
-<input>
-
-<button>Submit</button>
+<script src="script.js"></script>
 ```
 
-This tells the browser:
+These relative paths reference files within `frontend/public/`, which are served by the Express application.
 
-* Put a large heading here.
-* Put some text here.
-* Put an input box here.
-* Put a button here.
+##### HTML and JavaScript Interaction
 
-The browser reads the HTML and turns it into an actual webpage.
+HTML elements can trigger JavaScript functions through event attributes.
 
-```text
-HTML
-  │
-  ▼
-Browser
-  │
-  ▼
-Webpage
-```
-
-This is why we need an **`index.html`** file in our GitHub repository.
-
----
-
-## 2. CSS
-
-HTML gives us the basic structure, but we need a way to control how that structure **looks**.
-
-This is where **CSS** comes in.
-
-For example, let's look at the HTML submit button again:
+For example, `index.html` contains:
 
 ```html
-<button>Submit</button>
+<button class="btn btn-primary" onclick="javaTest()">
+    Kachow!!!
+</button>
 ```
 
-CSS can tell the browser to make the button:
+When clicked, the button calls the JavaScript function `javaTest()`, which is defined in the frontend JavaScript.
 
-* Blue
-* 200px wide
-* Rounded
-* Centered
+This demonstrates how HTML provides the page structure while JavaScript implements interactive behavior.
 
-So essentially:
+##### Browser Resource Loading
 
-> **HTML dictates what is on the page; CSS controls how it looks.**
+When a client requests the AttendMe website, the browser receives the HTML document from Express. It then parses the document and requests the referenced CSS and JavaScript resources.
 
-This is why we need a **`style.css`** file in our GitHub repository.
+The browser uses these resources to style the page, execute its interactive functionality, and render the completed interface.
 
----
+This is an important distinction for troubleshooting AttendMe: if the page loads but looks wrong, we should investigate whether its CSS resources loaded successfully before assuming the HTML or Express server is broken.
 
-## 3. JavaScript
+#### CSS and Styling
 
-Because most webpages are interactive, browsers must be able to run **JavaScript** so the client can interact with the webpage.
+CSS (Cascading Style Sheets) controls the visual presentation of HTML elements, including colors, fonts, spacing, borders, and layout.
 
-For example, JavaScript could detect when the student clicks the **Submit** button and send their attendance code to our server.
+AttendMe uses both Bootstrap and custom CSS.
 
-The whole webpage architecture is starting to come together:
+**Bootstrap** is a frontend framework that provides prebuilt styling and reusable interface components. It is loaded externally through a Content Delivery Network (CDN).
 
-```text
-HTML
- │
- └── Build the webpage
-       │
-       ▼
-CSS
- │
- └── Control how it looks
-       │
-       ▼
-JavaScript
- │
- └── Make it interactive
+Custom CSS provides additional styling specific to the AttendMe application.
+
+##### Stylesheet Organization
+
+The frontend currently contains two HTML pages, each referencing its own custom stylesheet:
+
+| HTML Page | Custom Stylesheet |
+|---|---|
+| `index.html` | `style.css` |
+| `stu_index.html` | `style2.css` |
+
+Stylesheets are loaded through HTML `<link>` elements. For example:
+
+```html
+<link rel="stylesheet" href="style.css">
 ```
 
-This is why we need a **`script.js`** file in the GitHub repository.
+The browser requests the referenced stylesheet relative to the HTML document's location.
 
----
+##### CSS Selectors
 
-# How Does a Web Server "Serve" That Webpage?
+CSS rules use selectors to identify HTML elements and declarations to define their appearance.
 
-First, we have to understand that the client (more specifically, the client's browser) should **not be trusted to perform operations that require security or authority**.
+For example, from `style.css`:
 
-Let's see an example of this:
-
-```text
-┌────────────────────────────┐
-│      Canvas Attendance     │
-│                            │
-│      Code: [ ABC123 ]      │
-│                            │
-│          [ Submit ]        │
-└────────────────────────────┘
-```
-
-Let's say the student enters `ABC123`.
-
-But should the client's browser be allowed to directly access our server's database?
-
-**Absolutely not.**
-
-If this were the case, then the student could inspect **and modify** the JavaScript running in their browser.
-
-The browser is controlled by the user, so it should not be trusted with sensitive application logic, database access, or credentials.
-
-We therefore need another computer/program that acts as the trusted middleman: the **web server**.
-
-Essentially:
-
-> **The browser asks, but the server decides what to do.**
-
-```text
-Browser
-   │
-   │ "Here is attendance code ABC123"
-   ▼
-SERVER
-   │
-   ├── Validate the request
-   ├── Check authentication
-   ├── Check attendance code
-   ├── Talk to database
-   ├── Talk to Canvas
-   └── Record attendance
-```
-
-Let's say we write the backend of the server in JavaScript. We might have something like:
-
-```javascript
-if (attendanceCodeIsValid) {
-    recordAttendance();
+```css
+body {
+  background-color: #5a0ed5;
+  font-family: Arial, sans-serif;
 }
 ```
 
-But something has to actually **execute that JavaScript** on the server.
+The `body` selector targets the document's body element, while `background-color` and `font-family` specify its visual properties.
 
-That's what **Node.js** is:
+Class selectors, such as `.card`, target HTML elements that contain the corresponding class name.
 
-> **Node.js is a program that allows JavaScript code to be executed outside of a web browser.**
+##### Responsive Design
 
-Now the architecture is starting to make more sense:
+The student portal stylesheet (`style2.css`) includes media queries to adapt the interface to different screen sizes.
 
-```text
-                         INTERNET
-                             │
-              ┌──────────────┴──────────────┐
-              │                             │
-              ▼                             ▼
-       Student Browser                 Your Server
-              │                             │
-              │ JavaScript                  │ Node.js
-              │ runs here                   │ runs here
-              │                             │
-              ▼                             ▼
-          Frontend                       Backend
+For example:
+
+```css
+@media (max-width: 600px) {
+    .portal-wrapper {
+        margin: 20px 10px;
+    }
+}
 ```
 
-That's why we need a **`server.js`** file in our GitHub repository.
+This rule applies when the browser viewport is 600 pixels wide or narrower.
 
-`server.js` is simply our application code—the JavaScript that Node.js executes.
+### Student Portal (`stu_index.html`)
 
----
+The student portal provides the interface through which students begin the attendance-verification process.
 
-# Express
+Its HTML structure includes:
 
-For our Node.js program to actually behave like a web server, it needs to do things like:
+- A header identifying the AttendMe student portal.
+- A progress indicator showing the three intended attendance steps: Student ID, Device Verification, and QR Code Scanning.
+- A form that allows students to enter their university student ID.
+- An initially hidden device-verification section.
+- Status and message elements that JavaScript can update as the student progresses through the interface.
 
-* Listen for HTTP requests
-* Determine what URL the client requested
-* Determine what HTTP method was used
-* Execute the appropriate application logic
-* Send a response back to the client
+The student ID form uses the HTML `<form>` and `<input>` elements to collect user input. The form and its input field have unique IDs (`studentForm` and `studentId`) so that JavaScript can locate and interact with them.
 
-Node.js provides the ability to create a web server, but doing all of this directly with Node's built-in functionality can involve a lot of repetitive code.
+The device-verification section uses Bootstrap's `d-none` utility class to remain hidden initially. JavaScript can remove this class to display the section when appropriate.
 
-We therefore use a **web framework** to make this easier.
+**Important:** HTML defines the structure and input fields, but it does not independently verify a student's identity, register a device, or record attendance. Those behaviors require application logic, and any security-sensitive verification must be performed by the backend.
 
-This is what **Express** is.
+The student portal also contains three additional interface sections:
 
-> **Express is a web framework for Node.js that provides tools for building web servers and handling HTTP requests and responses.**
+**Device Verification**
 
-Conceptually:
+The device-verification section displays a verification status and provides buttons to begin verification or return to the previous step. Its current interface explicitly identifies the functionality as a demonstration; it does not perform real device verification.
 
-```text
-Node.js
-(runs JavaScript)
-      │
-      ▼
-server.js
-(our JavaScript code)
-      │
-      │ imports / uses
-      ▼
-Express
-(web framework)
+**QR Code Scanning**
+
+The QR-scanning section contains a `qr-reader` element where the QR scanner interface can be displayed. The page loads the external `html5-qrcode` JavaScript library (version 2.3.8) to provide browser-based QR-scanning functionality.
+
+The section also contains a button to initiate scanning and an element for displaying the scan result. The current page identifies this functionality as a demonstration and indicates that attendance is not yet recorded through the scanner.
+
+**Attendance Result**
+
+The attendance-result section provides elements for displaying the outcome of an attendance attempt. These include a result title, a result message, and an optional reference code.
+
+These sections establish the intended user interface for the attendance workflow. Their actual behavior depends on the JavaScript implementation and backend integration.
+
+#### JavaScript
+
+The student portal uses `frontend/public/script.js` to handle user interaction and control the attendance workflow.
+
+JavaScript accesses HTML elements through the DOM (Document Object Model). The DOM represents the HTML document as objects that JavaScript can inspect and modify.
+
+For example, `document.getElementById()` retrieves an HTML element using its ID, while `document.querySelector()` retrieves an element using a CSS selector.
+
+The frontend JavaScript currently handles the following operations:
+
+**Student ID Entry**
+
+- Listens for submission of the student ID form.
+- Prevents the browser's default form-submission behavior using `event.preventDefault()`.
+- Retrieves and trims the entered student ID.
+- Checks that the field is not empty.
+- Uses a regular expression to restrict input to letters, numbers, and hyphens.
+- Displays validation errors when the input is invalid.
+- Hides the student ID form and displays the device-verification section when the input passes validation.
+
+**Device Verification Demonstration**
+
+The current implementation simulates device verification using JavaScript's `setTimeout()` function.
+
+After a 1.5-second delay, the application displays a successful demo-verification status and advances to the QR-scanning section.
+
+This is not real device verification. The current implementation does not contact the backend or check whether the device is registered.
+
+**QR Code Scanning**
+
+The frontend uses the external `html5-qrcode` library to access the device camera and decode QR codes.
+
+The scanner is initialized when the student clicks the Scan QR Code button. When a QR code is successfully decoded, its contents are passed to a callback function.
+
+The application then stops the camera and processes the decoded value through its frontend JavaScript.
+
+**Frontend and Backend Separation**
+
+The frontend JavaScript is responsible for collecting input, controlling the interface, and handling browser-side operations. It must not be treated as the authority for student identity, device registration, or attendance verification.
+
+Those security-sensitive operations must be handled and validated by the backend.
+
+**QR Validation and Demo Attendance Results**
+
+The current QR-scanning implementation compares the decoded QR contents against a hardcoded value stored in the `validQR` variable.
+
+If the scanned contents match, the frontend:
+
+- Retrieves the entered student ID.
+- Combines the test session ID and student ID to create a unique key.
+- Generates a demonstration reference code if one does not already exist for that key.
+- Displays a simulated attendance-success message.
+
+The reference codes are stored in a JavaScript `Map` named `demoReferences`. This data exists only in browser memory and is not persisted to the database.
+
+If the scanned QR contents do not match the hardcoded value, the application displays an error message and allows the student to scan again. This comparison does not establish whether a QR code has actually expired.
+
+**Future Backend Integration**
+
+The JavaScript includes a `showAttendanceRecorded()` function intended to display a successful attendance result after the backend confirms that an attendance record has been created.
+
+However, the current frontend does not call this function. It also does not make HTTP requests to the Express backend.
+
+Consequently, the current demonstration does not authenticate students, verify registered devices, validate attendance sessions against the database, or persist attendance records through the student portal.
+
+**Progress Indicator and Navigation**
+
+The `updateProgress()` function updates the visual progress indicator by changing the active CSS class and the `aria-current` attribute on the corresponding step.
+
+The Back button returns the student to the ID-entry form and resets the demonstration's device-verification state.
+
+### 2.3 Backend
+
+The AttendMe backend is implemented using Node.js and Express. It is responsible for handling HTTP requests, executing application logic, and communicating with the PostgreSQL database.
+
+The main backend entry point is `server.js`, located in the project root.
+
+**Application Initialization**
+
+The backend imports the following modules:
+
+- `express`: Provides the framework used to create the HTTP application and define API routes.
+- `path`: Provides utilities for constructing filesystem paths.
+- `./db`: Imports the PostgreSQL connection pool defined in `db.js`.
+
+The Express application is initialized using `const app = express()`.
+
+**Middleware**
+
+The application registers two middleware functions:
+
+- `express.json()` parses incoming JSON request bodies and makes the resulting data available through `req.body`.
+- `express.static()` serves frontend files from the `frontend/public` directory.
+
+**Accessing Request Data**
+
+Express provides a `req` (request) object containing information sent by the client. The location of that information determines which property is used to access it:
+
+- `req.body` contains data submitted in the request body, commonly as JSON in POST requests. The `express.json()` middleware makes parsed JSON available here:
+
+```css
+POST /students
+Content-Type: application/json
+
+{
+    "student_id": "ABC123",
+    "first_name": "John",
+    "last_name": "Smith",
+    "uk_id": "jsmith"
+}
 ```
 
-Express is **not** a replacement for Node.js.
+- `req.params` contains values extracted from placeholders in the URL path. For example, `/students/ABC123` can match `/students/:id`, making `ABC123` available through `req.params.id`.
 
-Instead:
-
-* **Node.js** executes our JavaScript.
-* **Express** is a framework that our JavaScript uses to build the web server.
-* **`server.js`** is our own JavaScript application code.
-
----
-
-# Docker
-
-Eventually, we'll run our Node.js/Express application inside a Docker container.
-
-Conceptually, the container will contain:
-
-```text
-NODE.JS / EXPRESS CONTAINER
-────────────────────────────────
-
-├── Node.js
-│
-├── Express
-│
-├── package.json
-│
-├── frontend/
-│   ├── index.html
-│   ├── style.css
-│   └── script.js
-│
-└── server.js
-```
-
-The **Docker image** gives us Node.js.
-
-During the Docker image build, **npm** (Node's package manager) installs the project's dependencies, including Express.
-
-Our `package.json` tells npm which dependencies the project needs.
-
-The resulting container therefore contains the software needed to run our application:
-
-```text
-Docker Container
-      │
-```
-
-# II. PROJECT ORCHESTRATION
-
-Now that we understand the basic technologies involved in a web application, we can start putting them together into **our actual project**.
-
-Our application has three main logical components:
-
-```text
-┌──────────────────┐
-│     FRONTEND     │
-│                  │
-│    HTML/CSS/JS   │
-└────────┬─────────┘
-         │
-         │ HTTP requests
-         ▼
-┌──────────────────┐
-│      BACKEND     │
-│                  │
-│   Node.js/Express│
-└────────┬─────────┘
-         │
-         │ Database queries
-         ▼
-┌──────────────────┐
-│     DATABASE     │
-│                  │
-│    PostgreSQL    │
-└──────────────────┘
-```
-
-The important idea is that these components have **different responsibilities**.
-
-* The **frontend** is what the student interacts with.
-* The **backend** contains the application's logic and makes decisions.
-* The **database** stores the application's persistent data.
-
-The frontend should not communicate directly with the database. The backend acts as the middleman.
-
----
-
-# 1. Docker Containers
-
-We will use Docker to run the different programs our application needs.
-
-There will be **two Docker containers**:
-
-```text
-┌──────────────────────────────┐
-│       Node / Express         │
-│                              │
-│  ├── HTML                    │
-│  ├── CSS                     │
-│  ├── Frontend JavaScript     │
-│  └── Backend JavaScript      │
-│                              │
-└──────────────┬───────────────┘
-               │
-               │ SQL
-               ▼
-┌──────────────────────────────┐
-│          PostgreSQL          │
-│                              │
-│  ├── Students                │
-│  ├── Attendance sessions     │
-│  ├── Attendance records      │
-│  └── etc.                    │
-│                              │
-└──────────────────────────────┘
-```
-
-### Container 1: Node.js / Express
-
-This container runs our web application.
-
-It contains:
-
-* Node.js
-* Express
-* Our frontend files
-* Our backend JavaScript
-* `package.json`
-* The project's other Node.js dependencies
-
-### Container 2: PostgreSQL
-
-This container runs our database.
-
-It contains the data our application needs to store, such as:
-
-* Students
-* Attendance sessions
-* Attendance records
-* Other application data
-
-Why separate the database into its own container?
-
-Because **PostgreSQL and Node.js are completely different programs with different responsibilities**:
-
-```text
-Node.js
-   │
-   └── Executes JavaScript
-
-PostgreSQL
-   │
-   └── Stores and retrieves data
-```
-
-Docker Compose will eventually be used to start and connect these containers together.
-
-For now, however, we need to understand **how the components communicate**.
-
----
-
-# 2. HTTP: How the Browser and Server Communicate
-
-We already know that the browser asks the server for a webpage.
-
-But how does it actually ask?
-
-The answer is **HTTP**.
-
-> **HTTP (Hypertext Transfer Protocol) is the protocol that defines how clients and servers communicate.**
-
-Conceptually:
-
-```text
-Browser
-   │
-   │ HTTP request
-   ▼
-Express / Node.js
-   │
-   │ HTTP response
-   ▼
-Browser
-```
-
-The browser sends an **HTTP request** to the server.
-
-The server processes that request and sends back an **HTTP response**.
-
-This is the basic communication pattern that our entire web application is built around.
-
----
-
-# 3. HTTP Requests
-
-Suppose a student visits our website:
-
-```text
-http://attendance.example.com/
-```
-
-The browser needs to request the webpage from our server.
-
-Conceptually, the browser is saying:
-
-> "Hey server, give me `/`."
-
-This is an HTTP **GET request**.
-
-For example, Express could handle that request with:
-
-```javascript
-app.get("/", (req, res) => {
-    res.send("Hello!");
+```css
+app.get('/students/:id', (req, res) => {
+    const studentId = req.params.id;
 });
 ```
 
-The important idea is:
+- `req.query` contains values passed through URL query parameters. For example, `/students?id=ABC123` makes `ABC123` available through `req.query.id`.
 
-```text
-GET /
-  │
-  ▼
-Express
-  │
-  ▼
-Run the appropriate function
-  │
-  ▼
-Send a response
+```css
+GET /students?id=ABC123
+const studentId = req.query.id;
 ```
 
-The `/` is called the **path** or **route**.
+These properties allow backend routes to access information supplied by the frontend. The specific property used depends on how the client sends the information.
 
-The `GET` tells the server **what kind of request** the browser is making.
+**Frontend Hosting**
 
----
+The Express application serves the frontend directly from `frontend/public` using:
 
-# 4. HTTP Methods
-
-HTTP requests use different **methods** to indicate what the client wants to do.
-
-Some common methods are:
-
-* **GET** — request information
-* **POST** — send information to the server
-* **PUT/PATCH** — modify existing information
-* **DELETE** — delete information
-
-For example:
-
-```text
-GET /students
+```javascript
+app.use(express.static(path.join(__dirname, 'frontend', 'public')));
 ```
 
-could mean:
+This allows the browser to retrieve the application's HTML, CSS, and JavaScript files through HTTP requests handled by the same Express server that provides the backend API.
 
-> "Give me information about students."
+For example, the root URL (`/`) serves `index.html`, while `/stu_index.html` serves the student portal.
 
-Whereas:
+### API Routes and Request Handling
 
-```text
-POST /api/attendance
+The Express backend defines API routes that determine how incoming HTTP requests are handled. Each route specifies an HTTP method, a URL pattern, and the application logic to execute when a matching request arrives.
+
+For example, the application defines the following route:
+
+```javascript
+app.get('/students/:id', async(req, res) => {
+    try {
+        const student_ID = req.params.id;
+
+        const result = await pool.query(
+            "SELECT * FROM students WHERE student_id = $1",
+            [student_ID]
+        );
+
+        res.json(result.rows);
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
 ```
 
-could mean:
+This route handles HTTP GET requests to `/students/:id`, where `:id` is a URL parameter representing the requested student's university ID.
 
-> "I want to submit an attendance record."
+The request is processed as follows:
 
-Our attendance application will primarily use requests such as **GET** and **POST**.
+1. **Route matching:** Express matches the incoming GET request to `/students/:id`.
+2. **Parameter extraction:** `req.params.id` retrieves the student ID supplied in the URL.
+3. **Database query:** `pool.query()` executes a parameterized SQL query against the `students` table. The `$1` placeholder represents the value supplied separately in the second argument, helping prevent SQL injection.
+4. **Database results:** The `pg` library returns the query results. The `result.rows` property contains the matching database records.
+5. **HTTP response:** `res.json(result.rows)` sends the retrieved records back to the client as a JSON response.
 
----
+**Error Handling**
 
-# 5. Sending Data to the Backend
+The route uses `try` and `catch` blocks to handle errors during database operations.
 
-Our application needs to do more than simply display a webpage.
+- If the query succeeds, Express returns the resulting records as JSON.
+- If the query succeeds but finds no matching student, `result.rows` is an empty array (`[]`). The current implementation returns this array with HTTP status `200 OK`.
+- If the database operation fails, execution enters the `catch` block, logs the error on the server, and returns an HTTP `500 Internal Server Error` response.
 
-Suppose the student sees:
+This separation allows the backend to distinguish between a successful query that returns no records and an actual database operation failure.
 
-```text
-┌────────────────────────────┐
-│     Canvas Attendance      │
-│                            │
-│     Code: [ ABC123 ]       │
-│                            │
-│         [ Submit ]         │
-└────────────────────────────┘
+**Handling Queries That Return Multiple Records**
+
+The previous example demonstrates retrieving a student's information using a unique student ID. Because the `student_id` column has a UNIQUE constraint, this query can return at most one matching student record.
+
+However, not all database queries are limited to a single result. For example, a course can have multiple attendance sessions throughout a semester. The backend must therefore be able to retrieve and return multiple matching database records when necessary.
+
+The following example demonstrates how this works using the `GET /courses/:course_id/sessions` endpoint:
+
+**Returning Multiple Database Records**
+
+A SQL query using `SELECT` can return multiple rows when more than one database record matches the specified condition.
+
+For example, the following query retrieves all attendance sessions associated with a particular course:
+
+```sql
+SELECT * FROM attendance_sessions WHERE course_id = $1
 ```
 
-The student enters:
+If the course has three attendance sessions, PostgreSQL returns all three matching records.
 
-```text
-ABC123
+The `pg` library makes these records available through `result.rows`, which is an array of objects representing the returned database rows.
+
+For example, if CS498 has three attendance sessions, `result.rows` might contain:
+
+```javascript
+[
+    {
+        session_id: 1,
+        course_id: "CS498",
+        expires_at: "2026-11-02T10:15:00",
+        created_at: "2026-11-02T10:00:00"
+    },
+    {
+        session_id: 2,
+        course_id: "CS498",
+        expires_at: "2026-11-04T10:15:00",
+        created_at: "2026-11-04T10:00:00"
+    },
+    {
+        session_id: 3,
+        course_id: "CS498",
+        expires_at: "2026-11-06T10:15:00",
+        created_at: "2026-11-06T10:00:00"
+    }
+]
 ```
 
-and clicks **Submit**.
+These are illustrative records, not actual data from the database.
 
-The frontend JavaScript now needs to tell the backend:
+Depending on the query results:
 
-> "This student submitted attendance code ABC123."
+- No matching records: `result.rows` contains an empty array (`[]`).
+- One matching record: `result.rows` contains an array with one object.
+- Multiple matching records: `result.rows` contains an array with multiple objects.
 
-The browser can do this with a **POST request**:
+The backend then uses `res.json(result.rows)` to return the entire array to the client.
+
+This is particularly useful for AttendMe because a single course can have multiple attendance sessions throughout a semester.
+
+## 3. Deployment and Infrastructure
+
+This section documents how the AttendMe application is packaged, configured, and deployed on an Ubuntu server using Docker and Docker Compose.
+
+The deployment consists of two primary services:
+
+- **Application service:** Runs the Node.js/Express backend and serves the frontend.
+- **Database service:** Runs PostgreSQL and stores application data.
+
+Docker provides an isolated environment for each service, while Docker Compose manages their configuration, networking, storage, and lifecycle.
+
+The objective is to provide a reproducible deployment that can be established on another Ubuntu server without manually installing Node.js, npm, or PostgreSQL on the host operating system.
+
+### 3.1 Deployment Architecture
+
+The deployed application uses the following architecture:
 
 ```text
-POST /api/attendance
+                    Client Browser
+                          |
+                          | HTTP
+                          | Port 9000
+                          |
+                 Ubuntu Server (VM)
+                          |
+                    Docker Engine
+                          |
+              Docker Compose Network
+                    /           \
+                   /             \
+                  v               v
+          Application          Database
+           Container           Container
+          attendme_app        cs498_postgres
+          Node.js/Express     PostgreSQL 16
+             Port 9000          Port 5432
+                  |                 ^
+                  |                 |
+                  +-----------------+
+                    Internal Docker
+                       Network
 ```
 
-The request can contain data such as:
+The browser communicates with the application through the Ubuntu server's published port 9000. The Express backend communicates with PostgreSQL through the internal Docker network using the database service name `db` and port `5432`.
+
+The database port is not published to the Ubuntu host. External clients therefore access the application through Express rather than connecting directly to PostgreSQL.
+
+This separation provides a clear division of responsibilities:
+
+- The browser interacts with the frontend and application API.
+- Express handles HTTP requests and application logic.
+- PostgreSQL stores and retrieves application data.
+- Docker provides the runtime environments for the application and database.
+- Docker Compose coordinates the services and their shared resources.
+
+### 3.2 Docker Fundamentals
+
+Docker is used to package and run the AttendMe application and its database in isolated environments called containers.
+
+Several Docker concepts are important to understanding the deployment.
+
+**Docker Images**
+
+An image is a packaged template used to create containers. It contains the filesystem, software, dependencies, and configuration required to run a particular application.
+
+For AttendMe, two images are used:
+
+- `node:22-bookworm-slim`: An official Node.js image used as the foundation for the application image.
+- `postgres:16-alpine`: An official PostgreSQL image used to run the database.
+
+The application image is built specifically for AttendMe using the project's Dockerfile. The PostgreSQL image is obtained from the official PostgreSQL image repository rather than built from a custom Dockerfile.
+
+**Docker Containers**
+
+A container is a running instance of an image.
+
+The AttendMe deployment creates two containers:
+
+- `attendme_app`: Runs the Node.js/Express application.
+- `cs498_postgres`: Runs the PostgreSQL database server.
+
+Containers provide isolated runtime environments, allowing the application and database to operate independently while communicating over a shared Docker network.
+
+A container can be stopped, restarted, or removed without necessarily removing the image or persistent data associated with it.
+
+**Docker Compose Services**
+
+Docker Compose provides a way to define and manage multiple related containers through a single YAML configuration file.
+
+A Compose service describes how a particular application component should run. Its configuration can specify:
+
+- Which image to use or how to build one.
+- Environment variables.
+- Port mappings.
+- Storage mounts.
+- Restart policies.
+- Dependencies on other services.
+
+The AttendMe deployment defines two services: `app` and `db`.
+
+A service is the logical configuration managed by Compose, while a container is the actual running instance created from that configuration.
+
+### 3.3 Application Dockerfile
+
+The application Dockerfile defines how the custom AttendMe image is constructed.
+
+The Dockerfile is located in the root of the repository and contains:
+
+```dockerfile
+# Start with an image that already contains Node.js 22
+FROM node:22-bookworm-slim
+
+# Set the working directory inside the container
+WORKDIR /app
+
+# Copy package files first
+COPY package*.json ./
+
+# Install application dependencies
+RUN npm ci
+
+# Copy the rest of the application into the container
+COPY . .
+
+# Document the port used by the application
+EXPOSE 9000
+
+# Start the AttendMe application
+CMD ["npm", "start"]
+```
+
+Each instruction contributes to the construction or startup of the application container.
+
+**FROM**
+
+```dockerfile
+FROM node:22-bookworm-slim
+```
+
+`FROM` specifies the base image used to construct the new image.
+
+The `node:22-bookworm-slim` image provides an existing Linux environment with Node.js 22 and npm installed.
+
+Using this image avoids having to manually install Node.js and npm inside a custom Linux image.
+
+The `bookworm-slim` designation identifies a slim Debian-based image, which provides a smaller base environment than a full Debian image.
+
+**WORKDIR**
+
+```dockerfile
+WORKDIR /app
+```
+
+`WORKDIR` establishes the working directory inside the image.
+
+Subsequent Dockerfile instructions that use relative paths operate from this directory unless another working directory is specified.
+
+If `/app` does not already exist, Docker creates it.
+
+This is a directory inside the container's filesystem, not a directory on the Ubuntu host.
+
+**COPY package*.json ./**
+
+```dockerfile
+COPY package*.json ./
+```
+
+`COPY` transfers files from the Docker build context into the image.
+
+The first argument specifies the source files, while the second argument specifies their destination.
+
+In this instruction:
+
+- `package*.json` matches package-related JSON files, including `package.json` and `package-lock.json`.
+- `./` represents the current working directory inside the image, which is `/app`.
+
+These files are copied separately from the rest of the application because they define the application's dependencies.
+
+**RUN npm ci**
+
+```dockerfile
+RUN npm ci
+```
+
+`RUN` executes a command during the image build process.
+
+The `npm ci` command installs the application's dependencies using the versions recorded in `package-lock.json`.
+
+Unlike a typical `npm install`, `npm ci` is designed for clean, reproducible dependency installation. It uses the lock file to install the specified dependency tree rather than resolving a new dependency tree during each build.
+
+This requires a valid `package-lock.json` that is synchronized with `package.json`.
+
+Because the dependency files are copied before the rest of the source code, Docker can reuse the dependency-installation build layer when application source files change but the dependency files remain unchanged.
+
+For example, modifying `server.js` does not necessarily require npm to reinstall the application's dependencies.
+
+If `package.json` or `package-lock.json` changes, Docker must rebuild the dependency-installation layer.
+
+**COPY . .**
+
+```dockerfile
+COPY . .
+```
+
+This instruction copies the remaining files from the Docker build context into the image's current working directory.
+
+The two periods have different meanings:
+
+- The first `.` represents the build context on the Ubuntu host.
+- The second `.` represents the current working directory inside the image (`/app`).
+
+The build context is the directory made available to Docker during the image build. In this deployment, the Compose configuration uses `build: .`, so the repository root is the build context.
+
+The `.dockerignore` file determines which files and directories are excluded from that context.
+
+**EXPOSE 9000**
+
+```dockerfile
+EXPOSE 9000
+```
+
+`EXPOSE` documents the port that the application uses inside the container.
+
+AttendMe's Express server listens on port `9000`, so this instruction documents that port.
+
+Importantly, `EXPOSE` does not publish the port to the Ubuntu host. Publishing is configured separately through Docker Compose using the `ports` directive.
+
+**CMD ["npm", "start"]**
+
+```dockerfile
+CMD ["npm", "start"]
+```
+
+`CMD` specifies the default command executed when a container is started from the image.
+
+In this case, Docker runs `npm start`.
+
+The `start` script is defined in `package.json`:
 
 ```json
-{
-    "attendanceCode": "ABC123"
+"scripts": {
+    "start": "node server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
 }
 ```
 
-The architecture now becomes:
+Consequently, the startup sequence is:
 
-```text
-Student
-   │
-   │ enters ABC123
-   ▼
-Browser
-   │
-   │ JavaScript
-   │
-   │ POST /api/attendance
-   │ { "attendanceCode": "ABC123" }
-   ▼
-Express
-   │
-   │ backend logic
-   ▼
-PostgreSQL
+1. Docker starts the application container.
+2. The container executes `npm start`.
+3. npm executes `node server.js`.
+4. Node.js launches the Express application.
+5. Express begins listening on port `9000`.
+
+The `CMD` instruction does not execute during the image build. It executes when a container is started.
+
+### 3.4 Docker Build Context and .dockerignore
+
+When Docker builds an image, it receives a build context containing the files available to the Dockerfile's `COPY` instructions.
+
+For AttendMe, the build context is the repository root because the Compose configuration specifies:
+
+```yaml
+app:
+  build: .
 ```
 
-This is one of the most important interfaces in our application:
+Sending unnecessary files into the build context can increase build time, consume resources, and unintentionally include sensitive information.
 
-**the interface between the frontend and backend.**
+The `.dockerignore` file prevents selected files and directories from being included in the build context.
 
----
+The current `.dockerignore` contains:
 
-# 6. The Frontend/Backend API Contract
+```text
+.env
+.git
+node_modules
+npm-debug.log*
+```
 
-The frontend and backend need to agree on **how they communicate**.
+Each entry serves a specific purpose:
 
-The frontend developer does not need to know exactly how the backend validates attendance.
+| Entry | Purpose |
+|---|---|
+| `.env` | Excludes database credentials and other environment-specific configuration. |
+| `.git` | Excludes Git repository metadata and history. |
+| `node_modules` | Excludes locally installed dependencies, which are installed inside the image using `npm ci`. |
+| `npm-debug.log*` | Excludes npm debug logs. |
 
-The backend developer does not need to know exactly how the frontend button is styled.
+The `.dockerignore` file is similar in concept to `.gitignore`, but the two files control different processes.
 
-Instead, they need to agree on the interface between them.
+- `.gitignore` determines which files Git should ignore.
+- `.dockerignore` determines which files Docker should exclude from the build context.
 
-### Frontend → Backend
+Both are necessary because ignoring a file in Git does not automatically exclude it from a Docker build.
 
-When the user clicks **Submit**, what request will the frontend send?
+### 3.5 Environment Variables and .env
+
+The application and database require configuration values to communicate with each other.
+
+Rather than hardcoding database credentials and connection settings into application source code or the Dockerfile, AttendMe uses environment variables.
+
+Environment variables are configuration values made available to running processes through their environment.
+
+The project's `.env` file contains:
+
+```text
+DB_USER=postgres
+DB_HOST=db
+DB_DATABASE=CS498
+DB_PASSWORD=<your-generated-password>
+DB_PORT=5432
+```
+
+The password shown above is a placeholder. Each deployment must provide its own database password.
+
+The variables serve the following purposes:
+
+| Variable | Description |
+|---|---|
+| `DB_USER` | PostgreSQL username used by the application. |
+| `DB_HOST` | Hostname used by the application to locate PostgreSQL. |
+| `DB_DATABASE` | Name of the database used by AttendMe. |
+| `DB_PASSWORD` | Password used to authenticate with PostgreSQL. |
+| `DB_PORT` | Port on which PostgreSQL listens. |
+
+**How Node.js Accesses Environment Variables**
+
+The `db.js` module uses the `dotenv` package:
+
+```javascript
+require('dotenv').config();
+```
+
+The `dotenv` package reads the `.env` file and makes its values available through Node.js's `process.env` object.
+
+The PostgreSQL connection pool then uses these values:
+
+```javascript
+const pool = new Pool({
+    "host": process.env.DB_HOST,
+    "port": process.env.DB_PORT,
+    "user": process.env.DB_USER,
+    "password": process.env.DB_PASSWORD,
+    "database": process.env.DB_DATABASE,
+    "max": 20,
+    "idleTimeoutMillis": 30000,
+});
+```
+
+For example, `process.env.DB_HOST` retrieves the value assigned to `DB_HOST`.
+
+This allows the application to use different database credentials or connection settings without modifying its source code.
+
+**How Docker Compose Uses .env**
+
+Docker Compose also reads the project's `.env` file when processing its configuration.
 
 For example:
 
-```text
-POST /api/attendance
+```yaml
+POSTGRES_USER: ${DB_USER}
+POSTGRES_PASSWORD: ${DB_PASSWORD}
+POSTGRES_DB: ${DB_DATABASE}
 ```
 
-with:
+The `${...}` syntax tells Compose to substitute the corresponding values from its environment, including values loaded from the project `.env` file.
 
-```json
-{
-    "attendanceCode": "ABC123"
-}
+This is called variable interpolation.
+
+The Compose configuration also contains:
+
+```yaml
+env_file:
+  - .env
 ```
 
-### Backend → Frontend
+This instructs Compose to pass the variables defined in `.env` into the container's environment.
 
-Then we need to decide:
+These are related but distinct mechanisms:
 
-> "What does the backend send back?"
+- Compose variable interpolation supplies values when Compose processes its YAML configuration.
+- `env_file` supplies variables to the container when it is created.
+- `dotenv` reads a file from within the Node.js application's runtime environment.
+- `process.env` provides Node.js access to environment variables.
 
-For example, successful attendance:
+In the AttendMe deployment, Compose supplies the environment variables to the application container. Consequently, the application can access them through `process.env`.
 
-```json
-{
-    "success": true,
-    "message": "Attendance recorded"
-}
-```
+The `dotenv` package remains in the application because it is part of the existing backend configuration and can also support local development environments where variables are loaded from a file.
 
-Or failure:
+**Database Hostname**
 
-```json
-{
-    "success": false,
-    "message": "Invalid attendance code"
-}
-```
-
-Now both developers can work independently.
-
-The frontend developer knows:
-
-> "I need to send a POST request to `/api/attendance` with this JSON."
-
-The backend developer knows:
-
-> "My backend needs to accept POST `/api/attendance`, process the request, and return the agreed response."
-
-**That's an API contract.**
-
-And that's one of the most important things our team needs to establish.
-
----
-
-# 7. The Database Has a Similar Interface
-
-The backend also needs to communicate with the database.
-
-We need to decide:
-
-> "What information does the backend need from the database?"
-
-For example, the database might eventually have tables such as:
+The value of `DB_HOST` is:
 
 ```text
-students
-────────
-student_id
-name
-canvas_id
-
-attendance_sessions
-───────────────────
-session_id
-course_id
-code
-expires_at
-
-attendance_records
-───────────────────
-student_id
-session_id
-timestamp
+DB_HOST=db
 ```
 
-These are **not the final schema**. They are simply an illustration of the kind of information our application may need to store.
+This is important because the application and PostgreSQL run in separate containers.
 
-The database developer will design the actual PostgreSQL schema.
+Inside the application container, `localhost` refers to the application container itself, not the PostgreSQL container.
 
-**The backend developer does not need to know how every table is physically implemented.**
+Docker Compose creates an internal network and provides service-name resolution through its internal DNS.
 
-However, the backend developer does need to know:
+Because the database service is named `db`, the application can use `db` as the database hostname.
 
-> "What data can I ask the database for?"
+**Credential Protection**
 
-and:
+The `.env` file contains sensitive configuration and must not be committed to the Git repository.
 
-> "What data can I put into the database?"
-
-So there is another interface:
+The repository's `.gitignore` contains:
 
 ```text
-Backend
-   │
-   │ SQL queries
-   ▼
-PostgreSQL
+.env
+node_modules/
+npm-debug.log*
 ```
 
----
+The `.env` file was previously tracked by Git, so it was removed from the Git index while preserving the local file:
 
-# 8. Two Communication Boundaries
-
-We now have several components communicating with each other.
-
-The important thing is that each communication boundary has its own interface.
-
-### Frontend ↔ Backend
-
-Communicate using:
-
-**HTTP / API**
-
-```text
-Frontend
-   │
-   │ HTTP
-   ▼
-Backend
+```bash
+git rm --cached .env
 ```
 
-### Backend ↔ Database
+The `--cached` option removes the file from Git's index without deleting the local copy.
 
-Communicate using:
+The `.gitignore` entry prevents Git from tracking it again through ordinary additions.
 
-**SQL / PostgreSQL connection**
+Removing a file from the current Git index does not remove its contents from previous Git commits. If a real credential was pushed to a repository, that credential should be treated as exposed and rotated.
 
-```text
-Backend
-   │
-   │ SQL
-   ▼
-Database
+For a fresh deployment, the operator must create a local `.env` file with the required variables before starting the services.
+
+The actual password must never be included in the README, Dockerfile, or committed configuration files.
+
+**Environment Configuration Template (`.env.example`)**
+
+The repository includes a file named `.env.example`. This file serves as a template containing the environment variables required by AttendMe.
+
+Unlike `.env`, `.env.example` does not contain actual credentials. Its database password is a placeholder that must be replaced by each developer.
+
+The template is committed to Git so that anyone cloning the repository receives the configuration structure without receiving another developer's private credentials.
+
+Each developer creates their own local `.env` file by copying the template:
+
+```bash
+cp .env.example .env
 ```
 
-### Backend ↔ Canvas
+They then edit `.env` and replace the placeholder password with their own database password.
 
-Communicate using:
+**Independent Development Environments**
 
-**Canvas API / HTTP**
+Each developer runs their own independent AttendMe application and PostgreSQL database instance.
 
-```text
-Backend
-   │
-   │ HTTP / API
-   ▼
-Canvas
-```
-
-So the backend becomes the **central middleman**:
-
-```text
-                         ┌──────────────┐
-                         │    Canvas    │
-                         └──────▲───────┘
-                                │
-                                │ API
-                                │
-┌──────────┐     HTTP      ┌────┴─────┐      SQL      ┌────────────┐
-│ Frontend │ ─────────────►│ Backend  │ ────────────►│ PostgreSQL │
-│          │ ◄─────────────│          │ ◄────────────│            │
-└──────────┘               └──────────┘              └────────────┘
-                               │
-                               │
-                        Authentication
-                         Validation
-                       Business Logic
-```
-
-The backend is therefore responsible for coordinating the major components of the application.
-
-It receives requests from the frontend, decides what should happen, communicates with other systems when necessary, and sends the appropriate response back to the frontend.
-
----
-
-# III. A Complete Attendance Attempt
-
-Now let's walk through how a student actually records attendance in our system.
-
-The attendance process has several layers of verification.
-
-The important idea is that **no single piece of information is trusted by itself**.
-
-We want to establish:
-
-1. The student is connected to the University's **eduroam network**.
-2. The student has accessed the correct **attendance session**.
-3. The student's **registered device** is participating in the session.
-4. The student knows the **student ID associated with that registered device**.
-5. The student is physically present in the classroom when the attendance QR code is scanned.
-
-The overall process therefore looks like:
-
-```text
-Student
-   │
-   │ Connects to eduroam
-   ▼
-University Network
-   │
-   │ Access attendance link
-   ▼
-Attendance Server
-   │
-   │ Verify network access
-   ▼
-Attendance Session
-   │
-   │ Student selects class/session
-   ▼
-Attendance Portal
-   │
-   │ Click "Begin Attendance"
-   ▼
-Dynamic QR Code
-   │
-   │ Changes every 10 seconds
-   ▼
-Student scans QR code
-   │
-   ▼
-Device Verification
-   │
-   │ Enter Student ID
-   ▼
-Backend
-   │
-   ├── Verify QR code is still valid
-   ├── Verify device is registered
-   ├── Verify device belongs to that account
-   ├── Verify Student ID matches the registered device
-   └── Record attendance
-```
-
----
-
-## Step 1 — Student Connects to eduroam
-
-Before the student can begin the attendance process, their device must be connected to the University's **eduroam network**.
-
-The student receives or accesses a link that points to our attendance server.
-
-The important security property here is that this link is only accessible when the student's device is connected to the appropriate network.
-
-Conceptually:
-
-```text
-Student Device
-      │
-      │ Connected to eduroam
-      ▼
-University Network
-      │
-      │ Access attendance server
-      ▼
-Attendance Server
-```
-
-The server can therefore use the network connection as the **first layer of verification**.
-
-This does not yet prove that the student is inside the classroom.
-
-It only establishes:
-
-> **"This device is connected to the University's authorized network."**
-
----
-
-## Step 2 — Student Opens the Attendance Portal
-
-Once the student's network connection has been verified, the link takes them to the attendance portal.
-
-The portal can display information such as:
-
-```text
-┌─────────────────────────────────┐
-│       Canvas Attendance         │
-│                                 │
-│       CS XXX — Computer         │
-│       Networks                  │
-│                                 │
-│       Session: October 8        │
-│       2:00 PM — 3:15 PM         │
-│                                 │
-│       [ Begin Attendance ]      │
-└─────────────────────────────────┘
-```
-
-At this point, the student has been verified as being on the appropriate network, but **attendance has not yet been recorded**.
-
-The student must explicitly begin the attendance process.
-
----
-
-## Step 3 — Student Begins the Attendance Session
-
-The student clicks:
-
-```text
-[ Begin Attendance ]
-```
-
-The backend then determines which attendance session is active.
+Although developers use the same database configuration structure and initialization SQL file, their database contents are separate.
 
 For example:
 
-```text
-Course: CS XXX
+- Each developer has their own PostgreSQL container.
+- Each developer has their own `CS498` database.
+- Each database starts with the same table structure defined in `database/init.sql`.
+- Changes to one developer's database do not automatically affect another developer's database.
 
-Session:
-October 8, 2026
-2:00 PM — 3:15 PM
+Developers can therefore use the same PostgreSQL username, such as `postgres`, while configuring different passwords for their respective database instances.
 
-Status:
-ACTIVE
+The `.env.example` file provides a consistent starting point, while each developer's `.env` file supplies their local configuration and credentials.
+
+### 3.6 Docker Compose Configuration
+
+Docker Compose manages the AttendMe application and database services through the `docker-compose.yml` file located in the repository root.
+
+The current configuration is:
+
+```yaml
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: cs498_postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE}
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - postgres_data:/var/lib/postgresql/data
+
+  app:
+    build: .
+    container_name: attendme_app
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "9000:9000"
+    depends_on:
+      - db
+
+volumes:
+  postgres_data:
 ```
 
-The backend can then provide the student with the interface needed to participate in the attendance verification process.
+The configuration defines two services: `db` and `app`.
 
----
+**Services**
 
-## Step 4 — The Server Displays a Dynamic QR Code
+The `services` section defines the individual components managed by Docker Compose.
 
-The attendance session uses a **dynamic QR code**.
+Each service has its own configuration and creates a corresponding container.
 
-The QR code changes every **10 seconds**.
+**Database Service**
 
-For example:
-
-```text
-┌────────────────────────────┐
-│                            │
-│       █████████████        │
-│       ██ QR CODE ██        │
-│       █████████████        │
-│                            │
-│       Expires in: 7s       │
-│                            │
-└────────────────────────────┘
+```yaml
+db:
+  image: postgres:16-alpine
 ```
 
-The important property is that the QR code is **short-lived**.
+The database service uses the official PostgreSQL 16 Alpine image.
 
-Every 10 seconds:
+The `image` directive tells Compose which existing image to use. Docker downloads the image if it is not already available locally.
 
-```text
-QR Code A
-    │
-    │ 10 seconds
-    ▼
-EXPIRES
-    │
-    ▼
-QR Code B
-    │
-    │ 10 seconds
-    ▼
-EXPIRES
-    │
-    ▼
-QR Code C
+This differs from the application service, which uses `build: .` to construct a custom image from the project's Dockerfile.
+
+```yaml
+container_name: cs498_postgres
 ```
 
-When a new QR code is generated, the previous QR code becomes invalid.
+This assigns the database container a specific name.
+
+Without an explicit container name, Compose normally generates one based on the project, service, and instance number.
+
+```yaml
+restart: unless-stopped
+```
+
+This configures the container's restart policy.
+
+The `unless-stopped` policy instructs Docker to restart the container when it exits unexpectedly or when Docker restarts, unless the container has been explicitly stopped.
+
+This helps the services remain available without requiring an administrator to manually restart them after every host restart.
+
+```yaml
+env_file:
+  - .env
+```
+
+This passes the variables in the `.env` file into the database container's environment.
+
+```yaml
+environment:
+  POSTGRES_USER: ${DB_USER}
+  POSTGRES_PASSWORD: ${DB_PASSWORD}
+  POSTGRES_DB: ${DB_DATABASE}
+```
+
+The PostgreSQL official image recognizes these environment variables during database initialization.
+
+- `POSTGRES_USER` specifies the initial PostgreSQL user.
+- `POSTGRES_PASSWORD` specifies that user's password.
+- `POSTGRES_DB` specifies the initial database to create.
+
+Compose substitutes the values using the project's environment configuration.
+
+**Application Service**
+
+```yaml
+app:
+  build: .
+```
+
+The application service uses `build: .` instead of `image:` because AttendMe requires its own custom image.
+
+The period specifies the repository root as the Docker build context. Docker looks for the Dockerfile there and executes its instructions to construct the application image.
+
+```yaml
+container_name: attendme_app
+```
+
+This assigns a fixed name to the application container.
+
+```yaml
+restart: unless-stopped
+```
+
+This configures the same restart policy used by the database service.
+
+```yaml
+env_file:
+  - .env
+```
+
+This supplies the database connection variables to the Node.js application.
+
+The application uses these values through `process.env` when establishing its PostgreSQL connection pool.
+
+```yaml
+ports:
+  - "9000:9000"
+```
+
+This publishes the application container's port to the Ubuntu host.
+
+The format is:
+
+```text
+HOST_PORT:CONTAINER_PORT
+```
 
 Therefore:
 
-> **A QR code can only be used during its validity period.**
+- The first `9000` is the port exposed on the Ubuntu host.
+- The second `9000` is the port used by Express inside the application container.
 
-This prevents a student from simply taking a picture of a QR code and attempting to use that same code later.
+This allows clients to access the application through the Ubuntu server's IP address and port 9000.
 
-The backend is responsible for determining whether a QR code is currently valid.
-
-The frontend should **never be trusted to determine whether a QR code is valid**.
-
----
-
-## Step 5 — Student Scans the QR Code
-
-The student uses their registered device to scan the QR code displayed for the class.
-
-The QR code represents the student's participation in the current attendance session.
-
-Conceptually:
-
-```text
-                 Instructor / Classroom Display
-
-                         QR CODE
-                            │
-                            │
-                            ▼
-                     ┌─────────────┐
-                     │ QR Scanner  │
-                     └──────┬──────┘
-                            │
-                            │
-                            ▼
-                     Student Device
+```yaml
+depends_on:
+  - db
 ```
 
-Scanning the QR code does **not** immediately record attendance.
+This establishes a startup dependency between the application and database services.
 
-Instead, the scan triggers the next stage of the verification process.
+Compose starts the database service before starting the application service.
 
-The backend receives the request and begins verifying the device and student identity.
+However, basic `depends_on` controls startup ordering only. It does not guarantee that PostgreSQL has completed initialization or is ready to accept connections before the application starts.
 
----
+A database health check and readiness condition could be added in a future deployment improvement if startup timing becomes a problem.
 
-## Step 6 — The Backend Verifies the QR Code
+**Named Volume Declaration**
 
-When the QR code is scanned, the student's device sends the QR information to the backend.
-
-Conceptually:
-
-```text
-Student Device
-      │
-      │ QR code information
-      ▼
-Backend
+```yaml
+volumes:
+  postgres_data:
 ```
 
-The backend checks whether the QR code:
+This declares a named Docker volume called `postgres_data`.
 
-* belongs to an active attendance session,
-* has not expired,
-* is the current valid QR code, and
-* has not already been used improperly.
+The volume is used by the database service to persist PostgreSQL's data independently of the database container's lifecycle.
+
+The distinction between named volumes and bind mounts is explained in Section 3.8.
+
+### 3.7 Docker Networking and Port Mapping
+
+Docker Compose creates a default network for the project when the services are started.
+
+In the AttendMe deployment, Compose created:
+
+```text
+attendance-project_default
+```
+
+Both the application and database containers are connected to this network.
+
+This allows the containers to communicate with each other without requiring manually assigned IP addresses.
+
+**Internal Service Discovery**
+
+Docker Compose provides internal DNS resolution for services on the same network.
+
+The database service is named:
+
+```yaml
+db:
+```
+
+Consequently, the application can reach PostgreSQL using:
+
+```text
+db:5432
+```
+
+Docker resolves the service name `db` to the current IP address of the database container.
+
+This is preferable to manually configuring a container IP because container IP addresses can change when containers are recreated.
+
+The application therefore uses:
+
+```text
+DB_HOST=db
+DB_PORT=5432
+```
+
+The internal communication path is:
+
+```text
+AttendMe Application Container
+             |
+             | DNS lookup for "db"
+             |
+       Docker DNS
+             |
+             v
+      PostgreSQL Container
+             |
+          Port 5432
+```
+
+**Host-to-Container Port Mapping**
+
+The application service publishes:
+
+```yaml
+ports:
+  - "9000:9000"
+```
+
+This creates a path from the Ubuntu host to the application container:
+
+```text
+External Client
+      |
+      | HTTP request
+      v
+Ubuntu Server:9000
+      |
+      | Docker port forwarding
+      v
+Application Container:9000
+      |
+      v
+Express Server
+```
+
+The current deployment reports the following mapping:
+
+```text
+0.0.0.0:9000->9000/tcp
+```
+
+The `0.0.0.0` address indicates that Docker publishes the port on all IPv4 network interfaces of the host.
+
+This makes the application reachable through the server's network interfaces, subject to firewall rules and network accessibility.
+
+The application can therefore be accessed using:
+
+```text
+http://<UBUNTU_SERVER_IP>:9000
+```
+
+**Why PostgreSQL's Port Is Not Published**
+
+The database service does not contain a `ports` directive.
+
+This is intentional.
+
+The application communicates with PostgreSQL through the internal Docker network, so publishing port 5432 to the Ubuntu host is unnecessary for normal application operation.
+
+Keeping the database port unpublished reduces unnecessary external exposure.
+
+The database remains accessible to other containers connected to the appropriate Docker network.
+
+**EXPOSE Versus ports**
+
+These two Docker configuration mechanisms serve different purposes:
+
+- `EXPOSE 9000` in the Dockerfile documents the port used by the application inside the container.
+- `ports: "9000:9000"` in Docker Compose publishes that port to the host.
+
+Using `EXPOSE` alone does not make the application accessible from outside the container.
+
+### 3.8 Storage, Volumes, and Database Initialization
+
+Containers have their own filesystem environments. However, data stored only inside a container's writable filesystem is not a reliable way to preserve application data across container removal and recreation.
+
+Docker provides storage mounts to allow data to exist independently of a container.
+
+AttendMe uses two different types of mounts:
+
+- A bind mount for the database initialization SQL file.
+- A named volume for PostgreSQL's persistent database files.
+
+**Bind Mounts**
+
+A bind mount maps a specific path on the host filesystem into a container.
+
+The database service contains:
+
+```yaml
+volumes:
+  - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+```
+
+The format is:
+
+```text
+HOST_PATH:CONTAINER_PATH
+```
+
+In this example:
+
+| Location | Description |
+|---|---|
+| `./database/init.sql` | SQL file located in the repository on the Ubuntu host. |
+| `/docker-entrypoint-initdb.d/init.sql` | Location inside the PostgreSQL container where initialization scripts are placed. |
+
+The relative host path begins from the project directory.
+
+This allows the PostgreSQL container to access the SQL file maintained in the Git repository without copying it into the PostgreSQL image.
+
+A bind mount is appropriate here because the source file is part of the project and is managed directly by the project developers.
+
+Changes made to the host file are reflected in the mounted file inside the container.
+
+However, changing the file does not automatically cause PostgreSQL to execute it again.
+
+**Named Volumes**
+
+The database service also contains:
+
+```yaml
+- postgres_data:/var/lib/postgresql/data
+```
+
+This maps a named Docker volume called `postgres_data` to PostgreSQL's data directory inside the container.
+
+Unlike a bind mount, a named volume does not require the operator to specify a particular host filesystem directory.
+
+Docker manages the volume's underlying storage location.
+
+The volume is declared at the top level of the Compose configuration:
+
+```yaml
+volumes:
+  postgres_data:
+```
+
+Docker creates the volume if it does not already exist.
+
+The named volume stores PostgreSQL's database files independently of the container.
+
+This means that removing and recreating the database container does not automatically delete the database contents.
+
+The two mount types are used for different purposes:
+
+| Feature | Bind Mount | Named Volume |
+|---|---|---|
+| Host source | Explicit filesystem path | Docker-managed volume |
+| Example | `./database/init.sql` | `postgres_data` |
+| Management | Project operator manages the host path | Docker manages the underlying storage |
+| Typical use here | Project initialization SQL file | PostgreSQL database files |
+
+Both types of mounts can provide data persistence, but named volumes are generally convenient for database storage because Docker manages their location and lifecycle.
+
+**PostgreSQL Initialization Scripts**
+
+The PostgreSQL official image supports automatic database initialization through the following directory:
+
+```text
+/docker-entrypoint-initdb.d/
+```
+
+During initial database setup, the image's entrypoint checks this directory and executes supported initialization scripts.
+
+AttendMe mounts its SQL file into this directory:
+
+```text
+/docker-entrypoint-initdb.d/init.sql
+```
+
+The initialization file creates the application's tables.
+
+During the first deployment, the PostgreSQL logs reported:
+
+```text
+running /docker-entrypoint-initdb.d/init.sql
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+```
+
+This confirms that the initialization script executed and created the three tables:
+
+- `students`
+- `attendance_sessions`
+- `attendance_records`
+
+**Important:** The initialization script creates the database tables, but it does not populate them with student records. The database starts with an empty set of tables. Student records must be added separately through the application or another database-management method.
+
+**Important: Initialization Runs Only Once**
+
+The PostgreSQL initialization scripts are executed when the database data directory is initialized for the first time.
+
+If the named volume already contains an initialized database, PostgreSQL does not automatically rerun the scripts on subsequent container starts.
+
+For example, restarting the database container does not recreate the tables or reapply `init.sql`.
+
+This behavior is important when modifying the initialization SQL file.
+
+Changes to `init.sql` will not automatically alter an existing database. Existing databases must be updated using appropriate SQL migrations or other database administration procedures.
+
+**Data Persistence and Volume Removal**
+
+The named volume remains available when containers are stopped or removed using:
+
+```bash
+docker compose down
+```
+
+However, the following command also removes the Compose-managed named volumes:
+
+```bash
+docker compose down -v
+```
+
+This can permanently delete the PostgreSQL data stored in `postgres_data`.
+
+The `-v` option should therefore be used carefully and only when intentionally removing persistent database data.
+
+For normal shutdown and redeployment, use `docker compose down` without `-v`.
+
+### 3.9 Deployment Procedure
+
+The following procedure describes how to deploy AttendMe on a fresh Ubuntu server.
+
+**Prerequisites**
+
+The server should have:
+
+- A supported Ubuntu installation.
+- Docker Engine installed and running.
+- Docker Compose available through the Docker CLI.
+- Git installed.
+- Access to the private AttendMe repository.
+- Network access to retrieve the required Docker images.
+
+The deployment documented here was tested on Ubuntu 26.04.1 LTS with Docker Engine 29.8.1 and Docker Compose 5.5.1.
+
+**1. Clone the Repository**
+
+Clone the repository onto the Ubuntu server and enter the project directory:
+
+```bash
+git clone <REPOSITORY_SSH_URL>
+cd attendance-project
+```
+
+Repository access must be configured before cloning if the repository is private.
+
+**2: Configure Environment Variables**
+
+Copy the provided environment configuration template:
+
+```bash
+cp .env.example .env
+```
+
+Open the newly created `.env` file:
+
+```bash
+nano .env
+```
+
+Replace the placeholder value for `DB_PASSWORD` with a password of your choice. Save the file before continuing.
+
+The `.env` file contains the local database configuration and credentials required by Docker Compose and the AttendMe application. It must not be committed to Git.
+
+**3. Validate the Compose Configuration**
+
+Before building or starting the services, validate the Compose configuration:
+
+```bash
+docker compose config --quiet
+```
+
+This checks whether Compose can parse and resolve the configuration.
+
+A successful execution produces no output and returns exit status `0`.
+
+This helps identify configuration and interpolation problems before attempting deployment.
+
+**4. Build the Application Image**
+
+Build the custom AttendMe application image:
+
+```bash
+docker compose build app
+```
+
+Compose reads the `build` configuration for the `app` service and executes the repository's Dockerfile.
+
+The resulting image contains Node.js, the application source code, and the installed npm dependencies.
+
+The PostgreSQL image does not need a custom build because Compose uses the official `postgres:16-alpine` image.
+
+**5. Start the Services**
+
+Start both services in detached mode:
+
+```bash
+docker compose up -d
+```
+
+Compose creates the required resources and starts the containers.
+
+During the initial deployment, this includes:
+
+- Pulling the PostgreSQL image if it is not available locally.
+- Creating the default project network.
+- Creating the named PostgreSQL volume.
+- Starting the database container.
+- Initializing PostgreSQL if its data directory is empty.
+- Executing the initialization SQL file.
+- Starting the AttendMe application container.
+
+The `-d` option runs the containers in the background rather than keeping the terminal attached to their output.
+
+**6. Verify Container Status**
+
+Check the status of the services:
+
+```bash
+docker compose ps
+```
+
+Both services should report a running status.
+
+The application should show a port mapping similar to:
+
+```text
+0.0.0.0:9000->9000/tcp
+```
+
+The PostgreSQL service should show port `5432/tcp` without a host port mapping.
+
+**7. Access the Application**
+
+From a browser that can reach the Ubuntu server, navigate to:
+
+```text
+http://<UBUNTU_SERVER_IP>:9000
+```
+
+The application's availability depends on the server's network connectivity and firewall configuration.
+
+### 3.10 Deployment Verification and Testing
+
+After deployment, several checks can be performed to confirm that the containers started successfully, PostgreSQL initialized correctly, and the application can communicate with the database.
+
+**Checking Application Logs**
+
+Run:
+
+```bash
+docker compose logs app
+```
+
+The application logs should contain:
+
+```text
+Server is running on port 9000
+```
+
+This confirms that the container executed the npm startup script and launched the Express application.
+
+The application startup sequence can also be seen in the logs:
+
+```text
+> attendance-project@1.0.0 start
+> node server.js
+```
+
+**Checking Database Logs**
+
+Run:
+
+```bash
+docker compose logs db
+```
+
+During initial initialization, the logs should indicate that PostgreSQL:
+
+- Initialized its database cluster.
+- Created the configured database.
+- Executed `/docker-entrypoint-initdb.d/init.sql`.
+- Created the application's tables.
+- Completed initialization.
+- Started the PostgreSQL server and became ready to accept connections.
+
+The initial deployment produced three successful `CREATE TABLE` messages.
+
+**Inspecting Database Tables**
+
+The database can be accessed directly using PostgreSQL's command-line client inside the running database container.
+
+Run:
+
+```bash
+docker compose exec db psql -U postgres -d CS498 -c '\dt'
+```
+
+Command breakdown:
+
+- `docker compose exec db` executes a command inside the running database service's container.
+- `psql` launches the PostgreSQL command-line client.
+- `-U postgres` specifies the database user.
+- `-d CS498` selects the database.
+- `-c '\dt'` executes the command to list database tables and then exits.
+
+The expected result includes:
+
+```text
+ Schema |        Name         | Type  |  Owner
+--------+---------------------+-------+----------
+ public | attendance_records  | table | postgres
+ public | attendance_sessions | table | postgres
+ public | students            | table | postgres
+```
+
+This verifies that the three expected tables exist in the initialized database.
+
+**Testing the Application API**
+
+The application can also be tested using `curl`, which sends HTTP requests directly to the server.
 
 For example:
 
-```text
-QR Code
-   │
-   ▼
-Backend
-   │
-   ├── Is this QR code valid?
-   │
-   ├── Is the attendance session active?
-   │
-   ├── Has the QR code expired?
-   │
-   └── Is this the current QR code?
+```bash
+curl -i http://localhost:9000/students/NOT_A_REAL_ID
 ```
 
-If the QR code has expired, the backend rejects the attempt.
+This sends an HTTP GET request to the `GET /students/:id` endpoint.
+
+The request uses a deliberately nonexistent student ID.
+
+The expected response is:
 
 ```text
-Student Device
-      │
-      │ Expired QR code
-      ▼
-Backend
-      │
-      ▼
-"QR code expired.
-Please scan the current code."
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+
+[]
 ```
 
-This means that **scanning a QR code alone is not sufficient to record attendance**.
+The response demonstrates several things:
 
----
+1. The request successfully reached the Express application.
+2. Express matched the request to the student lookup route.
+3. The backend extracted the student ID from the URL.
+4. The backend executed its parameterized SQL query through the PostgreSQL connection pool.
+5. PostgreSQL successfully processed the query.
+6. No matching student record was found.
+7. Express returned the empty result array as JSON with HTTP status `200 OK`.
 
-## Step 7 — The Device Must Be Associated With an Account
+An empty array is expected in this test because the requested student ID does not exist.
 
-Our system allows a student account to have up to **three registered devices**.
+This is a successful database communication test, not an application error.
 
-Conceptually:
+The test verifies the application-to-database communication path in addition to basic HTTP connectivity.
+
+### 3.11 Container Administration and Troubleshooting
+
+Docker Compose provides several commands for inspecting and managing the deployed services.
+
+**Viewing Running Containers**
+
+```bash
+docker compose ps
+```
+
+Displays the services, their containers, status, and published ports.
+
+**Viewing Application Logs**
+
+```bash
+docker compose logs app
+```
+
+Displays logs generated by the AttendMe application.
+
+**Viewing Database Logs**
+
+```bash
+docker compose logs db
+```
+
+Displays PostgreSQL startup, initialization, and database logs.
+
+**Following Logs in Real Time**
+
+```bash
+docker compose logs -f
+```
+
+The `-f` option follows the logs as new output is generated.
+
+This is useful when troubleshooting application requests or database connection problems.
+
+Use `Ctrl+C` to stop following the output. This does not stop the containers.
+
+**Opening a Shell Inside a Container**
+
+```bash
+docker compose exec app sh
+```
+
+Opens a shell inside the running application container.
+
+Similarly:
+
+```bash
+docker compose exec db sh
+```
+
+Opens a shell inside the database container.
+
+These commands are useful for inspecting the container environment and diagnosing issues from within the container.
+
+**Restarting Services**
+
+```bash
+docker compose restart
+```
+
+Restarts the running services without removing their containers or named volumes.
+
+**Stopping the Deployment**
+
+```bash
+docker compose down
+```
+
+Stops and removes the Compose-managed containers and default network.
+
+The named PostgreSQL volume is preserved.
+
+The deployment can subsequently be started again using:
+
+```bash
+docker compose up -d
+```
+
+**Rebuilding the Application Image**
+
+If application source code or dependencies change, rebuild the application image:
+
+```bash
+docker compose build app
+```
+
+Then recreate the application container using:
+
+```bash
+docker compose up -d
+```
+
+Docker can reuse cached build layers when their inputs have not changed, reducing unnecessary work during subsequent builds.
+
+**Docker Socket Permissions**
+
+Docker commands communicate with the Docker daemon through its Unix socket:
 
 ```text
-Student Account
-       │
-       ├── Device 1
-       │
-       ├── Device 2
-       │
-       └── Device 3
+/var/run/docker.sock
 ```
 
-Each registered device is associated with **one student account**.
+On the deployment server, the socket is owned by `root` and the `docker` group.
 
-The backend therefore maintains a relationship between:
+A user who is not a member of that group may receive a permission-denied error when running Docker commands without elevated privileges.
 
-```text
-Student Account
-       │
-       │
-       ▼
-Registered Device
+One option is to prefix commands with `sudo`.
+
+Alternatively, an administrator can add the deployment user to the Docker group:
+
+```bash
+sudo usermod -aG docker <USERNAME>
 ```
 
-The exact identifier we will use to identify a device is **still to be determined**.
+The user must start a new login session before the updated group membership becomes active.
 
-A MAC address is one possibility, but we have not yet finalized the device-identification mechanism.
+Membership in the Docker group effectively grants root-level control over the host because the Docker daemon can create containers with extensive access to the host system.
 
-The important requirement is that the system must have some reliable way to distinguish a registered device from an unregistered device.
+This should be considered a security decision rather than merely a convenience setting.
 
----
+**Common Troubleshooting Areas**
 
-## Step 8 — The Student Enters Their Student ID
+| Problem | Possible cause | Useful diagnostic |
+|---|---|---|
+| Docker permission denied | User lacks permission to access the Docker socket | `groups` and `ls -l /var/run/docker.sock` |
+| Application container exits | Startup command or application error | `docker compose logs app` |
+| Database container exits | PostgreSQL configuration or initialization failure | `docker compose logs db` |
+| Application cannot connect to PostgreSQL | Incorrect credentials, hostname, or database settings | Inspect `.env` without exposing the password and review both service logs |
+| Database tables are missing | Initialization script did not execute or the database was already initialized | `docker compose logs db` and `psql` |
+| Application is inaccessible externally | Incorrect port mapping, firewall rules, or network connectivity | `docker compose ps` and test connectivity to port 9000 |
+| Changes to `init.sql` do not affect existing tables | PostgreSQL has already initialized its data directory | Use appropriate SQL migrations or database administration procedures |
 
-After successfully scanning the QR code, the student is prompted to enter their student ID.
+**Database Data Protection**
 
-For example:
+The `postgres_data` volume contains persistent application data.
 
-```text
-┌────────────────────────────┐
-│     Verify Attendance      │
-│                            │
-│  Student ID:               │
-│  [____________________]    │
-│                            │
-│       [ Verify ]           │
-└────────────────────────────┘
+Removing the database container does not automatically remove this volume.
+
+However, deleting the volume can permanently destroy the database contents.
+
+In particular:
+
+```bash
+docker compose down -v
 ```
 
-The student enters their student ID and submits it.
+removes the named volumes associated with the Compose project.
 
-The browser sends the information to the backend.
+This command should not be used during ordinary deployment maintenance unless the database data is intentionally being discarded.
 
-```text
-Student Device
-      │
-      │ Student ID
-      │ + device information
-      ▼
-Backend
-```
-
----
-
-## Step 9 — Backend Verifies the Student/Device Relationship
-
-The backend now performs the important identity check.
-
-The system already knows which account the registered device belongs to.
-
-It then checks whether the submitted student ID belongs to that same account.
-
-Conceptually:
-
-```text
-Submitted Student ID
-        │
-        ▼
-     Backend
-        │
-        ├── Find student account
-        │
-        ├── Identify registered device
-        │
-        └── Compare relationships
-```
-
-For example:
-
-```text
-Student ID: 12345678
-       │
-       ▼
-Student Account A
-       │
-       ├── Device 1
-       ├── Device 2
-       └── Device 3
-```
-
-If the device belongs to Student Account A and the submitted student ID also belongs to Student Account A:
-
-```text
-Student ID
-     │
-     ▼
-Account A
-     ▲
-     │
-Registered Device
-```
-
-the verification succeeds.
-
-If the device belongs to Account A but the submitted student ID belongs to Account B:
-
-```text
-Student ID
-     │
-     ▼
-Account B
-
-Registered Device
-     │
-     ▼
-Account A
-```
-
-the verification fails.
-
-This prevents someone from simply entering the student ID of an absent student on their own registered device.
-
-In other words:
-
-> **The student ID must match the account to which the device is registered.**
-
----
-
-## Step 10 — Attendance Is Recorded
-
-Only after all of the required verification steps succeed does the backend record attendance.
-
-The backend has now established:
-
-```text
-✓ Device is connected to eduroam
-
-✓ Student accessed the attendance session
-
-✓ QR code belongs to the active session
-
-✓ QR code has not expired
-
-✓ Device is registered
-
-✓ Device belongs to a specific student account
-
-✓ Submitted student ID belongs to that same account
-```
-
-The backend can then create the attendance record.
-
-Conceptually:
-
-```text
-Student
-   │
-   ▼
-eduroam verification
-   │
-   ▼
-Attendance session
-   │
-   ▼
-Dynamic QR code
-   │
-   ▼
-Device verification
-   │
-   ▼
-Student ID verification
-   │
-   ▼
-Attendance recorded
-```
-
-The backend may store information such as:
-
-```text
-Attendance Record
-
-student_id
-session_id
-device_id
-timestamp
-```
-
-The exact database schema will be determined separately.
-
----
-
-## Step 11 — Backend Responds to the Browser
-
-After the attendance record has been successfully created, the backend sends a response to the student's browser.
-
-For example:
-
-```json
-{
-    "success": true,
-    "message": "Attendance recorded successfully."
-}
-```
-
-The frontend can then display:
-
-```text
-┌────────────────────────────┐
-│                            │
-│    ✓ Attendance Recorded   │
-│                            │
-│    You are marked present. │
-│                            │
-└────────────────────────────┘
-```
-
-If any verification step fails, the backend instead returns an appropriate error.
-
-For example:
-
-```text
-QR code expired
-```
-
-or:
-
-```text
-Device is not registered
-```
-
-or:
-
-```text
-Student ID does not match the registered device
-```
-
----
-
-# Complete Attendance Flow
-
-The complete process can therefore be summarized as:
-
-```text
-┌───────────────────────┐
-│ Student connects to   │
-│      eduroam          │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Access attendance     │
-│        link           │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Network verification  │
-│       succeeds        │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Attendance session /  │
-│       portal          │
-└───────────┬───────────┘
-            │
-            │ Student clicks
-            │ "Begin Attendance"
-            ▼
-┌───────────────────────┐
-│ Dynamic QR code       │
-│      displayed        │
-└───────────┬───────────┘
-            │
-            │ Changes every
-            │ 10 seconds
-            ▼
-┌───────────────────────┐
-│ Student scans QR code │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Backend verifies QR   │
-│ code is still valid   │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Device verification   │
-│                       │
-│ Is this a registered  │
-│ device?               │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Student enters        │
-│      Student ID       │
-└───────────┬───────────┘
-            │
-            ▼
-┌───────────────────────┐
-│ Backend verifies that │
-│ Student ID belongs to │
-│ the account associated │
-│ with this device      │
-└───────────┬───────────┘
-            │
-            │ Verification succeeds
-            ▼
-┌───────────────────────┐
-│ Attendance recorded   │
-└───────────────────────┘
-```
-
-The key security principle is that **each step provides a different piece of evidence**.
-
-```text
-eduroam
-   │
-   └── "This device is on the authorized network."
-
-QR code
-   │
-   └── "This device is participating in the current
-        classroom attendance session."
-
-Registered device
-   │
-   └── "This device is associated with this student account."
-
-Student ID
-   │
-   └── "The person claiming this account knows the
-        student ID associated with the registered device."
-```
-
-The backend combines these checks before recording attendance.
-
-Most importantly, **the frontend never makes the final attendance decision**.
-
-The browser can display the QR code, scan it, collect the student's ID, and display the result, but the **backend is responsible for determining whether the attendance attempt is valid**.
+Production or long-term deployments should also implement a database backup and recovery procedure rather than relying solely on Docker volume persistence.

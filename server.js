@@ -1,13 +1,18 @@
-
-// import connection pool and express
+/* Server setup */
+// import connection pool, path, express
 const express = require('express');
+const path = require('path');
 const pool = require('./db');
+
 // intialise app
 const app = express();
 
-// parse JSON payloads
+// parse JSON payloads, then static files
 app.use(express.json());
+app.use(express.static(path.join(__dirname, 'frontend', 'public')));  // Change __dirname if server.js is moved
 
+
+/* API Routes */
 // GET route 
 app.get('/students/:id', async(req,res) => {
     // Error handling

@@ -1,0 +1,1 @@
+Can put non-served files in just frontend folder, such as notes, ideas, code in development or old code.

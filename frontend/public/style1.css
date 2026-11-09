@@ -1,0 +1,219 @@
+/* =========================================
+   PROFESSOR HOME PAGE
+========================================= */
+
+.prof-home {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.prof-home .container {
+    width: 100%;
+}
+
+.prof-home header {
+    margin-top: 0 !important;
+    text-align: center;
+}
+
+.prof-home .prof-card {
+    text-align: center;
+    max-width: 550px;
+    padding: 35px;
+}
+
+/* =========================================
+   AttendMe Professor Portal Styling
+========================================= */
+
+body {
+    background-color: #f2f2f2;
+    font-family: Arial, sans-serif;
+    color: #222;
+}
+
+/* Main page container */
+.container {
+    max-width: 850px;
+}
+
+/* Header */
+header h1 {
+    font-size: 32px;
+    font-weight: bold;
+    color: #222;
+}
+
+header p {
+    font-size: 16px;
+    color: #666;
+}
+
+/* Main content card */
+.prof-card {
+    background-color: white;
+    border: 1px solid #ccc;
+    padding: 25px;
+    margin: 30px auto;
+    max-width: 650px;
+    border-radius: 5px;
+}
+
+/* Headings */
+.prof-card h3 {
+    font-size: 23px;
+    margin-bottom: 20px;
+}
+
+.prof-card h4 {
+    font-size: 19px;
+    margin-bottom: 15px;
+}
+
+/* Form labels */
+.form-label {
+    font-weight: 500;
+}
+
+/* Buttons */
+.btn {
+    border-radius: 4px;
+    margin-right: 5px;
+}
+
+/* QR Code display */
+#qrcode {
+    margin-top: 20px;
+    margin-bottom: 20px;
+    min-height: 240px;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* QR image */
+#qrcode img {
+    max-width: 100%;
+}
+
+/* Student link */
+#studentLink {
+    font-size: 14px;
+}
+
+/* QR status */
+#qrStatus {
+    font-size: 14px;
+}
+
+/* Mobile adjustments */
+@media (max-width: 600px) {
+
+    .prof-card {
+        padding: 15px;
+        margin-top: 20px;
+    }
+
+    header h1 {
+        font-size: 27px;
+    }
+
+    .btn {
+        margin-bottom: 8px;
+    }
+}
+
+/* =========================================
+   ACTIVE SESSION PAGE
+========================================= */
+
+.active-page {
+    background-color: #f2f2f2;
+}
+
+.active-page .container-fluid {
+    max-width: 1200px;
+    margin: auto;
+    padding: 15px 25px;
+}
+
+.active-header {
+    margin-bottom: 20px;
+}
+
+.active-header h1 {
+    font-size: 30px;
+    margin-bottom: 5px;
+}
+
+.active-header p {
+    margin-bottom: 0;
+}
+
+.active-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.active-box {
+    background-color: white;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    padding: 25px;
+    min-width: 0;
+}
+
+.active-box h3 {
+    font-size: 22px;
+    margin-bottom: 20px;
+}
+
+.active-box h4 {
+    font-size: 18px;
+}
+
+.active-box p {
+    margin-bottom: 12px;
+}
+
+.active-box #displaySessionId {
+    overflow-wrap: anywhere;
+}
+
+.active-box #studentLink {
+    width: 100%;
+}
+
+.qr-box {
+    text-align: center;
+}
+
+.qr-box #qrcode {
+    min-height: 240px;
+    margin: 15px auto;
+}
+
+.qr-box #qrStatus {
+    margin-bottom: 15px;
+}
+
+/* Stack columns on small screens */
+@media (max-width: 700px) {
+
+    .active-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .active-page .container-fluid {
+        padding: 15px;
+    }
+
+    .active-box {
+        padding: 20px;
+    }
+}
+
