@@ -21,7 +21,7 @@ app.get('/students/:id', async(req,res) => {
         const student_ID = req.params.id
         // execution of the request
         const result = await pool.query(
-            "SELECT * FROM students WHERE student_id = $1",
+            "SELECT * FROM students WHERE UK_ID = $1",
             [student_ID]
         );
 
@@ -65,7 +65,7 @@ app.get('/students/:id/records', async(req,res) => {
         const student_ID = req.params.id
         // execution of the request
         const result = await pool.query(
-            "SELECT * FROM attendance_records WHERE student_id = (SELECT id FROM students WHERE student_id = $1)",
+            "SELECT * FROM attendance_records WHERE student_id = (SELECT id FROM students WHERE UK_ID = $1)",
             [student_ID]
         );
 
@@ -84,18 +84,18 @@ app.get('/students/:id/records', async(req,res) => {
 app.post('/students', async(req,res) => {
     try {
         // pulling student data from the request body
-        const { student_id, first_name, last_name, uk_id } = req.body;
+        const { UK_ID, first_name, last_name, linkblue_id } = req.body;
 
         // Validate student information before saving
         if (
-            typeof student_id !== 'string' ||
+            typeof UK_ID !== 'string' ||
             typeof first_name !== 'string' ||
             typeof last_name !== 'string' ||
-            typeof uk_id !== 'string' ||
-            !student_id.trim() ||
+            typeof linkblue_id !== 'string' ||
+            !UK_ID.trim() ||
             !first_name.trim() ||
             !last_name.trim() ||
-            !uk_id.trim()
+            !linkblue_id.trim()
         ) {
             return res.status(400).json({
                 error: "All student fields are required and must be non-empty strings"
@@ -103,8 +103,8 @@ app.post('/students', async(req,res) => {
         }
         // execution of the request
         const result = await pool.query(
-            "INSERT INTO students (first_name, last_name, student_id, uk_id) VALUES ($1, $2, $3, $4) RETURNING *",
-            [first_name, last_name, student_id, uk_id]
+            "INSERT INTO students (first_name, last_name, UK_ID, linkblue_id) VALUES ($1, $2, $3, $4) RETURNING *",
+            [first_name, last_name, UK_ID, linkblue_id]
         );
         // return query request
         res.json(result.rows[0]);
@@ -143,15 +143,15 @@ app.post('/attendance_sessions', async(req,res) => {
 app.post('/attendance_records', async(req,res) => {
     try {
         // pulling attendance record data from the request body
-        const { session_id, student_id, device_id } = req.body;
+        const { session_id, UK_ID, device_id } = req.body;
         // Validate check-in data before saving
         if (
             typeof session_id !== 'number' || 
-            typeof student_id !== 'string' || !student_id.trim() ||
+            typeof UK_ID !== 'string' || !UK_ID.trim() ||
             typeof device_id !== 'string' || !device_id.trim()
         ) {
             return res.status(400).json({ 
-                error: "Invalid check-in data provided. session_id must be a number, and student_id/device_id must be strings." 
+                error: "Invalid check-in data provided. session_id must be a number, and UK_ID/device_id must be strings." 
             });
         }
         // Check that the attendance session exists and has not expired
@@ -167,8 +167,8 @@ app.post('/attendance_records', async(req,res) => {
     }
         // execution of the request
         const result = await pool.query(
-            "INSERT INTO attendance_records (session_id, student_id, device_id) VALUES ($1, (SELECT id FROM students WHERE student_id = $2), $3) RETURNING *",
-            [session_id, student_id, device_id]
+            "INSERT INTO attendance_records (session_id, student_id, device_id) VALUES ($1, (SELECT id FROM students WHERE UK_ID = $2), $3) RETURNING *",
+            [session_id, UK_ID, device_id]
         );
         // return query request
         res.json(result.rows[0]);

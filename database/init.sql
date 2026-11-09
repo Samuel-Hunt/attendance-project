@@ -2,8 +2,8 @@ CREATE TABLE IF NOT EXISTS students (
     id SERIAL PRIMARY KEY,
     first_name VARCHAR(50) NOT NULL,
     last_name VARCHAR(50) NOT NULL,
-    student_id VARCHAR(20) UNIQUE NOT NULL,
-    uk_id VARCHAR(20) UNIQUE NOT NULL
+    UK_ID VARCHAR(20) UNIQUE NOT NULL,
+    linkblue_id VARCHAR(20) UNIQUE NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS attendance_sessions (
