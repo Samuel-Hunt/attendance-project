@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS attendance_sessions (
 
 CREATE TABLE IF NOT EXISTS attendance_records (
     record_id SERIAL PRIMARY KEY,
-    session_id INT REFERENCES attendance_sessions(session_id),
-    student_id INT REFERENCES students(id),
+    session_id INT REFERENCES attendance_sessions(session_id) ON DELETE CASCADE,
+    student_id INT REFERENCES students(id) ON DELETE CASCADE,
     device_id VARCHAR(50) NOT NULL,
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
