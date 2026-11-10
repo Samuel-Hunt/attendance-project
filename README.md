@@ -57,65 +57,57 @@ This guide documents the application as it currently exists and distinguishes im
 
 ### 2.1 High-Level Architecture
 
-AttendMe consists of three primary components: a frontend, a backend application server, and a relational database.
+AttendMe uses a three-tier architecture consisting of a frontend, backend, and database.
 
-Each component has a distinct responsibility:
+- **Frontend:** The client-side interface built with HTML, CSS, and JavaScript. It provides the Professor Portal and Student Portal.
+- **Backend:** A Node.js application using Express.js. It serves the frontend's static files and exposes REST API endpoints for managing students, attendance sessions, and attendance records.
+- **Database:** A PostgreSQL database that stores student information, attendance sessions, and attendance records.
 
-- **Frontend:** Provides the user-facing web interface using HTML, CSS, and JavaScript.
-- **Backend:** Uses Node.js and Express to serve frontend files, expose HTTP API endpoints, process application requests, and communicate with the database.
-- **Database:** Uses PostgreSQL to persist student information, attendance sessions, and attendance records.
+The frontend and backend are hosted by the same Node.js application. When a user visits the application, their browser sends an HTTP request to the Express server, which serves the appropriate HTML, CSS, and JavaScript files. The browser then executes the frontend JavaScript locally.
 
-The backend acts as the intermediary between the frontend and the database. The frontend communicates with the backend over HTTP, while the backend uses the PostgreSQL client library (`pg`) to execute SQL queries.
+Although the backend exposes REST API endpoints, the current frontend implementation does not make requests to those endpoints. The frontend's attendance functionality currently operates independently using browser-side JavaScript. The backend API and PostgreSQL database can be tested separately using tools such as the VS Code REST Client.
 
-#### Application Architecture
+The backend communicates with PostgreSQL to execute SQL queries and retrieve or modify application data.
+
+The following diagram illustrates the current architecture:
 
 ```mermaid
 flowchart TD
     A[Client / Web Browser]
-    B[Frontend - HTML, CSS, JavaScript]
-    C[Backend - Node.js / Express]
+    B[Backend - Node.js / Express]
+    C[Frontend - HTML, CSS, JavaScript]
     D[Database - PostgreSQL]
 
-    A <-->|HTTP| B
-    B <-->|HTTP API Requests| C
-    C <-->|SQL Queries / PostgreSQL| D
+    A <-->|HTTP: Static Files| B
+    B -->|Serves| C
+    A -.->|Future API Integration| B
+    B <-->|SQL Queries / PostgreSQL| D
 ```
 
-#### Deployment Architecture
+The application is deployed using Docker Compose, which manages the backend and database as separate containers. The backend container exposes port `9000` to the host, allowing users to access the application through a web browser. The PostgreSQL container uses port `5432` internally and is not directly exposed to the host.
 
-The application is intended to run on an Ubuntu Server using Docker Compose. The deployment consists of two primary containers:
+This architecture was successfully deployed and tested on an Ubuntu virtual machine.
 
-1. **Application container:** Runs Node.js and Express, including the backend application logic and frontend static files.
-2. **Database container:** Runs PostgreSQL and stores persistent application data.
+## 2.2 Frontend
 
-Docker Compose manages both containers and provides a network through which they can communicate.
-
-```text
-Ubuntu Server
-└── Docker Compose
-    ├── Application Container
-    │   ├── Node.js
-    │   ├── Express
-    │   ├── Frontend files
-    │   └── Backend logic
-    │
-    └── Database Container
-        └── PostgreSQL
-```
-
-The application and database run as separate services but operate together as one system.
-
-**Deployment Status:** The Docker Compose configuration has been implemented and tested on Ubuntu. The application and PostgreSQL database run as separate services managed by Docker Compose.
-
-### 2.2 Frontend
-
-#### HTML Structure
+### HTML Structure
 
 HTML (HyperText Markup Language) defines the structure and content of the AttendMe frontend. It provides the elements that the browser interprets and displays to the user.
 
 The main frontend HTML files are located in `frontend/public/`.
 
-The primary page, `index.html`, contains the following major elements:
+The frontend contains separate pages for the professor and student portals:
+
+| HTML Page | Purpose |
+|---|---|
+| `index.html` | Professor Portal landing page |
+| `create_sess.html` | Professor session creation form |
+| `active_sess.html` | Displays an active professor session and its QR code |
+| `stu_index.html` | Student Portal landing page and attendance workflow |
+
+When a client requests the root URL of the application (for example, `http://localhost:9000/`), Express serves the `index.html` file from `frontend/public/`. Consequently, the Professor Portal is currently the default landing page.
+
+The HTML documents contain the following major elements:
 
 - **Document declaration:** `<!DOCTYPE html>` identifies the document as modern HTML.
 - **Head:** Contains metadata, the page title, and references to external and local resources.
@@ -126,33 +118,38 @@ The primary page, `index.html`, contains the following major elements:
 
 The AttendMe frontend uses both externally hosted resources and locally stored files.
 
-Bootstrap is loaded from a Content Delivery Network (CDN), providing prebuilt CSS styling and JavaScript functionality.
+Bootstrap is loaded from a Content Delivery Network (CDN), providing prebuilt CSS styling and JavaScript functionality. Some pages also load Bootstrap Icons.
 
-The application also loads its own stylesheet and JavaScript:
+The application also loads its own stylesheets and JavaScript files. For example, the professor pages reference:
 
 ```html
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style1.css">
+<script src="professor.js"></script>
+```
 
-<script src="script.js"></script>
+The student portal uses its own stylesheet and JavaScript:
+
+```html
+<link rel="stylesheet" href="style2.css">
+<script src="student.js"></script>
 ```
 
 These relative paths reference files within `frontend/public/`, which are served by the Express application.
 
+Additional external JavaScript libraries provide QR code functionality:
+
+- The professor portal uses `qrcodejs` to generate QR codes.
+- The student portal uses `html5-qrcode` to access the camera and scan QR codes.
+
 ##### HTML and JavaScript Interaction
 
-HTML elements can trigger JavaScript functions through event attributes.
+HTML elements can trigger JavaScript functions through event attributes or JavaScript event listeners.
 
-For example, `index.html` contains:
+For example, the professor landing page contains a prominent call-to-action labeled **Create attendance sessions and generate QR codes for your students**. This element links to `create_sess.html`, where the professor can enter session information.
 
-```html
-<button class="btn btn-primary" onclick="javaTest()">
-    Kachow!!!
-</button>
-```
+JavaScript then handles the session creation workflow and navigation to the active session page.
 
-When clicked, the button calls the JavaScript function `javaTest()`, which is defined in the frontend JavaScript.
-
-This demonstrates how HTML provides the page structure while JavaScript implements interactive behavior.
+This demonstrates how HTML provides the page structure and navigation while JavaScript implements interactive functionality.
 
 ##### Browser Resource Loading
 
@@ -162,7 +159,7 @@ The browser uses these resources to style the page, execute its interactive func
 
 This is an important distinction for troubleshooting AttendMe: if the page loads but looks wrong, we should investigate whether its CSS resources loaded successfully before assuming the HTML or Express server is broken.
 
-#### CSS and Styling
+### CSS and Styling
 
 CSS (Cascading Style Sheets) controls the visual presentation of HTML elements, including colors, fonts, spacing, borders, and layout.
 
@@ -174,17 +171,19 @@ Custom CSS provides additional styling specific to the AttendMe application.
 
 ##### Stylesheet Organization
 
-The frontend currently contains two HTML pages, each referencing its own custom stylesheet:
+The frontend uses separate custom stylesheets for the professor and student portals:
 
 | HTML Page | Custom Stylesheet |
 |---|---|
-| `index.html` | `style.css` |
+| `index.html` | `style1.css` |
+| `create_sess.html` | `style1.css` |
+| `active_sess.html` | `style1.css` |
 | `stu_index.html` | `style2.css` |
 
 Stylesheets are loaded through HTML `<link>` elements. For example:
 
 ```html
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style1.css">
 ```
 
 The browser requests the referenced stylesheet relative to the HTML document's location.
@@ -193,18 +192,9 @@ The browser requests the referenced stylesheet relative to the HTML document's l
 
 CSS rules use selectors to identify HTML elements and declarations to define their appearance.
 
-For example, from `style.css`:
+For example, a class selector such as `.prof-home` targets HTML elements that contain the corresponding class name.
 
-```css
-body {
-  background-color: #5a0ed5;
-  font-family: Arial, sans-serif;
-}
-```
-
-The `body` selector targets the document's body element, while `background-color` and `font-family` specify its visual properties.
-
-Class selectors, such as `.card`, target HTML elements that contain the corresponding class name.
+A CSS rule can then define the appearance of those elements through declarations such as `background-color`, `font-family`, and `padding`.
 
 ##### Responsive Design
 
@@ -222,6 +212,29 @@ For example:
 
 This rule applies when the browser viewport is 600 pixels wide or narrower.
 
+### Professor Portal
+
+The professor portal allows instructors to create attendance sessions and generate QR codes for students.
+
+It consists of three primary pages:
+
+- `index.html` — Professor Portal landing page. Provides access to attendance session creation.
+- `create_sess.html` — Session creation form. Collects the class name, course number, section number, and session date.
+- `active_sess.html` — Active session page. Displays session information, a shareable student portal link, and a dynamically refreshed QR code.
+
+The professor-side functionality is implemented in `professor.js`, which handles:
+
+- Collecting and validating session information entered through the session creation form.
+- Generating a demonstration session ID and storing session information in the browser's `sessionStorage`.
+- Navigating to the active session page and displaying the saved session information.
+- Generating a student portal URL containing the session information as URL query parameters.
+- Copying the student portal link to the clipboard.
+- Generating QR codes containing session information, a randomly generated token, and a timestamp.
+- Refreshing the demonstration QR code every 10 seconds.
+- Ending the session, stopping the QR refresh timer, and returning to the professor landing page.
+
+The professor portal uses `style1.css` for its custom styling. Bootstrap and Bootstrap Icons are loaded from external CDNs where referenced by the HTML pages.
+
 ### Student Portal (`stu_index.html`)
 
 The student portal provides the interface through which students begin the attendance-verification process.
@@ -229,105 +242,117 @@ The student portal provides the interface through which students begin the atten
 Its HTML structure includes:
 
 - A header identifying the AttendMe student portal.
-- A progress indicator showing the three intended attendance steps: Student ID, Device Verification, and QR Code Scanning.
+- A progress indicator showing the intended attendance steps: Student ID, Device Verification, and QR Code Scanning.
 - A form that allows students to enter their university student ID.
-- An initially hidden device-verification section.
+- A device-verification section.
 - Status and message elements that JavaScript can update as the student progresses through the interface.
 
-The student ID form uses the HTML `<form>` and `<input>` elements to collect user input. The form and its input field have unique IDs (`studentForm` and `studentId`) so that JavaScript can locate and interact with them.
-
-The device-verification section uses Bootstrap's `d-none` utility class to remain hidden initially. JavaScript can remove this class to display the section when appropriate.
+The student ID form uses the HTML `<form>` and `<input>` elements to collect user input. JavaScript uses these elements to retrieve and validate the entered student ID.
 
 **Important:** HTML defines the structure and input fields, but it does not independently verify a student's identity, register a device, or record attendance. Those behaviors require application logic, and any security-sensitive verification must be performed by the backend.
 
-The student portal also contains three additional interface sections:
+The student portal also contains interface sections for the following operations:
 
 **Device Verification**
 
-The device-verification section displays a verification status and provides buttons to begin verification or return to the previous step. Its current interface explicitly identifies the functionality as a demonstration; it does not perform real device verification.
+The device-verification section displays a verification status and provides controls for beginning verification or returning to the previous step. Its current functionality is simulated; it does not perform actual device verification.
 
 **QR Code Scanning**
 
-The QR-scanning section contains a `qr-reader` element where the QR scanner interface can be displayed. The page loads the external `html5-qrcode` JavaScript library (version 2.3.8) to provide browser-based QR-scanning functionality.
+The QR-scanning section provides an area where the scanner interface can be displayed. The page uses the external `html5-qrcode` JavaScript library to provide browser-based QR-scanning functionality.
 
-The section also contains a button to initiate scanning and an element for displaying the scan result. The current page identifies this functionality as a demonstration and indicates that attendance is not yet recorded through the scanner.
+The section also provides controls for initiating scanning and displaying the scan result.
 
 **Attendance Result**
 
-The attendance-result section provides elements for displaying the outcome of an attendance attempt. These include a result title, a result message, and an optional reference code.
+The attendance-result section provides elements for displaying the outcome of an attendance attempt. These include a result title, a result message, and a reference code.
 
 These sections establish the intended user interface for the attendance workflow. Their actual behavior depends on the JavaScript implementation and backend integration.
 
-#### JavaScript
+### JavaScript
 
-The student portal uses `frontend/public/script.js` to handle user interaction and control the attendance workflow.
+The frontend uses separate JavaScript files for the professor and student portals:
+
+- `frontend/public/professor.js` handles professor-side session creation and QR code generation.
+- `frontend/public/student.js` handles student-side input, device-verification simulation, QR scanning, and demonstration attendance results.
 
 JavaScript accesses HTML elements through the DOM (Document Object Model). The DOM represents the HTML document as objects that JavaScript can inspect and modify.
 
 For example, `document.getElementById()` retrieves an HTML element using its ID, while `document.querySelector()` retrieves an element using a CSS selector.
 
-The frontend JavaScript currently handles the following operations:
+##### Professor Portal Functionality
 
-**Student ID Entry**
+The professor-side JavaScript currently handles the following operations:
+
+- Collects and validates session information entered by the professor.
+- Generates a session ID for demonstration purposes.
+- Stores the session information in browser `sessionStorage`.
+- Retrieves the stored session information when the active session page loads.
+- Generates a student portal URL containing session information as query parameters.
+- Generates QR codes using the `qrcodejs` library.
+- Refreshes the QR code every 10 seconds, generating a new token and timestamp.
+- Ends the session and clears the active session state.
+
+The professor-side JavaScript does not currently send session creation or session-ending requests to the backend API.
+
+##### Student ID Entry
+
+The student-side JavaScript handles submission of the student ID form.
 
 - Listens for submission of the student ID form.
-- Prevents the browser's default form-submission behavior using `event.preventDefault()`.
-- Retrieves and trims the entered student ID.
+- Prevents the browser's default form-submission behavior.
+- Retrieves and validates the entered student ID.
 - Checks that the field is not empty.
 - Uses a regular expression to restrict input to letters, numbers, and hyphens.
 - Displays validation errors when the input is invalid.
-- Hides the student ID form and displays the device-verification section when the input passes validation.
+- Advances the interface to the device-verification step when the input passes validation.
 
-**Device Verification Demonstration**
+##### Device Verification Demonstration
 
 The current implementation simulates device verification using JavaScript's `setTimeout()` function.
 
-After a 1.5-second delay, the application displays a successful demo-verification status and advances to the QR-scanning section.
+After a 1.5-second delay, the application displays a demonstration verification status and advances the student through the workflow.
 
 This is not real device verification. The current implementation does not contact the backend or check whether the device is registered.
 
-**QR Code Scanning**
+##### QR Code Scanning
 
-The frontend uses the external `html5-qrcode` library to access the device camera and decode QR codes.
+The student-side JavaScript uses the external `html5-qrcode` library to access the device camera and decode QR codes.
 
-The scanner is initialized when the student clicks the Scan QR Code button. When a QR code is successfully decoded, its contents are passed to a callback function.
+The scanner is initialized when the student starts scanning. When a QR code is successfully decoded, its contents are passed to a callback function for processing.
 
 The application then stops the camera and processes the decoded value through its frontend JavaScript.
 
-**Frontend and Backend Separation**
+##### QR Scanning Results and Demonstration Attendance
+
+The current QR-scanning implementation uses demonstration logic to determine what result to display.
+
+- A specific hardcoded test QR value triggers an expired-QR response.
+- After repeated unsuccessful scans, the student can access a demonstration attendance override request.
+- Other decoded QR values are treated as successful scans for demonstration purposes.
+- A reference code is generated and displayed with the simulated attendance-success message.
+
+These results are handled in the browser. A successful scan does not establish that a valid attendance session exists or that an attendance record has been saved in PostgreSQL.
+
+##### Attendance Override Requests
+
+The student portal allows an attendance override request after repeated unsuccessful scans.
+
+The current implementation stores override requests in the browser's `localStorage`. They are not submitted to a backend endpoint or persisted in the PostgreSQL database.
+
+##### Frontend and Backend Separation
 
 The frontend JavaScript is responsible for collecting input, controlling the interface, and handling browser-side operations. It must not be treated as the authority for student identity, device registration, or attendance verification.
 
 Those security-sensitive operations must be handled and validated by the backend.
 
-**QR Validation and Demo Attendance Results**
+##### Future Backend Integration
 
-The current QR-scanning implementation compares the decoded QR contents against a hardcoded value stored in the `validQR` variable.
-
-If the scanned contents match, the frontend:
-
-- Retrieves the entered student ID.
-- Combines the test session ID and student ID to create a unique key.
-- Generates a demonstration reference code if one does not already exist for that key.
-- Displays a simulated attendance-success message.
-
-The reference codes are stored in a JavaScript `Map` named `demoReferences`. This data exists only in browser memory and is not persisted to the database.
-
-If the scanned QR contents do not match the hardcoded value, the application displays an error message and allows the student to scan again. This comparison does not establish whether a QR code has actually expired.
-
-**Future Backend Integration**
-
-The JavaScript includes a `showAttendanceRecorded()` function intended to display a successful attendance result after the backend confirms that an attendance record has been created.
-
-However, the current frontend does not call this function. It also does not make HTTP requests to the Express backend.
+The current frontend does not make HTTP requests to the Express backend to create attendance sessions or submit student attendance records.
 
 Consequently, the current demonstration does not authenticate students, verify registered devices, validate attendance sessions against the database, or persist attendance records through the student portal.
 
-**Progress Indicator and Navigation**
-
-The `updateProgress()` function updates the visual progress indicator by changing the active CSS class and the `aria-current` attribute on the corresponding step.
-
-The Back button returns the student to the ID-entry form and resets the demonstration's device-verification state.
+The backend API supports separate database operations for these functions, but the frontend has not yet been connected to those operations.
 
 ### 2.3 Backend
 
@@ -345,6 +370,10 @@ The backend imports the following modules:
 
 The Express application is initialized using `const app = express()`.
 
+The `db.js` module creates and exports a PostgreSQL connection pool using the `pg` package. The pool uses the database connection settings supplied through environment variables.
+
+A connection pool allows the application to reuse database connections instead of establishing a new connection for every query.
+
 **Middleware**
 
 The application registers two middleware functions:
@@ -352,40 +381,47 @@ The application registers two middleware functions:
 - `express.json()` parses incoming JSON request bodies and makes the resulting data available through `req.body`.
 - `express.static()` serves frontend files from the `frontend/public` directory.
 
+Middleware functions execute as part of Express's request-processing pipeline. They can process incoming requests before those requests reach their corresponding route handlers.
+
 **Accessing Request Data**
 
 Express provides a `req` (request) object containing information sent by the client. The location of that information determines which property is used to access it:
 
-- `req.body` contains data submitted in the request body, commonly as JSON in POST requests. The `express.json()` middleware makes parsed JSON available here:
+- `req.body` contains data submitted in the request body, commonly as JSON in POST requests. The `express.json()` middleware makes parsed JSON available here.
 
-```css
+For example, a request to register a student can include:
+
+```http
 POST /students
 Content-Type: application/json
 
 {
-    "student_id": "ABC123",
-    "first_name": "John",
-    "last_name": "Smith",
-    "uk_id": "jsmith"
+    "first_name": "Samuel",
+    "last_name": "Hunt",
+    "UK_ID": "12345678",
+    "linkblue_id": "shun222"
 }
 ```
 
-- `req.params` contains values extracted from placeholders in the URL path. For example, `/students/ABC123` can match `/students/:id`, making `ABC123` available through `req.params.id`.
+The backend can access these values through `req.body.first_name`, `req.body.last_name`, `req.body.UK_ID`, and `req.body.linkblue_id`.
 
-```css
+- `req.params` contains values extracted from placeholders in the URL path. For example, `/students/12345678` can match `/students/:id`, making `12345678` available through `req.params.id`.
+
+```javascript
 app.get('/students/:id', (req, res) => {
     const studentId = req.params.id;
 });
 ```
 
-- `req.query` contains values passed through URL query parameters. For example, `/students?id=ABC123` makes `ABC123` available through `req.query.id`.
+- `req.query` contains values passed through URL query parameters. For example, `/students?id=12345678` makes `12345678` available through `req.query.id`.
 
-```css
-GET /students?id=ABC123
+```javascript
 const studentId = req.query.id;
 ```
 
-These properties allow backend routes to access information supplied by the frontend. The specific property used depends on how the client sends the information.
+The current API routes primarily use `req.body` for POST requests and `req.params` for GET and DELETE requests. The `req.query` property is available through Express but is not currently used by the supplied routes.
+
+These properties allow backend routes to access information supplied by the client. The specific property used depends on how the client sends the information.
 
 **Frontend Hosting**
 
@@ -397,95 +433,268 @@ app.use(express.static(path.join(__dirname, 'frontend', 'public')));
 
 This allows the browser to retrieve the application's HTML, CSS, and JavaScript files through HTTP requests handled by the same Express server that provides the backend API.
 
-For example, the root URL (`/`) serves `index.html`, while `/stu_index.html` serves the student portal.
+For example:
+
+- `/` serves `index.html`, the Professor Portal landing page.
+- `/stu_index.html` serves the student portal.
+
+The Express server listens on port `9000`, which is also the application port published through Docker Compose.
 
 ### API Routes and Request Handling
 
 The Express backend defines API routes that determine how incoming HTTP requests are handled. Each route specifies an HTTP method, a URL pattern, and the application logic to execute when a matching request arrives.
 
-For example, the application defines the following route:
+The current backend provides endpoints for creating, retrieving, and deleting student and attendance information.
 
-```javascript
-app.get('/students/:id', async(req, res) => {
-    try {
-        const student_ID = req.params.id;
+These operations correspond to three of the four common database operations known as CRUD:
 
-        const result = await pool.query(
-            "SELECT * FROM students WHERE student_id = $1",
-            [student_ID]
-        );
+- **Create:** Add new records.
+- **Read:** Retrieve existing records.
+- **Update:** Modify existing records.
+- **Delete:** Remove existing records.
 
-        res.json(result.rows);
-    } catch (err) {
-        console.error(err.message);
-        res.status(500).json({error: "Database connection failed"});
-    }
-});
+The current implementation includes POST, GET, and DELETE routes. It does not yet include PUT or PATCH routes for updating existing records.
+
+#### Current API Endpoints
+
+The following table summarizes the routes implemented in `server.js`.
+
+| HTTP Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/students` | Registers a new student. |
+| `GET` | `/students/:id` | Retrieves a student using their UK ID. |
+| `GET` | `/students/:id/records` | Retrieves attendance records associated with a student. |
+| `POST` | `/attendance_sessions` | Creates a new attendance session. |
+| `GET` | `/courses/:course_id/sessions` | Retrieves attendance sessions associated with a course. |
+| `POST` | `/attendance_records` | Records a student's attendance in a session. |
+| `DELETE` | `/students/:UK_ID` | Deletes a student using their UK ID. |
+| `DELETE` | `/attendance_sessions/:session_id` | Deletes an attendance session. |
+| `DELETE` | `/attendance_sessions/:session_id/students/:UK_ID` | Deletes a specific student's attendance record from a session. |
+
+The endpoints use URL parameters and JSON request bodies to identify records and provide the information needed to perform database operations.
+
+#### Create Operations (POST)
+
+POST requests are used to create new database records.
+
+**Registering a Student**
+
+The `POST /students` endpoint registers a new student.
+
+The request body must contain:
+
+```json
+{
+    "first_name": "Samuel",
+    "last_name": "Hunt",
+    "UK_ID": "12345678",
+    "linkblue_id": "shun222"
+}
 ```
 
-This route handles HTTP GET requests to `/students/:id`, where `:id` is a URL parameter representing the requested student's university ID.
+The backend retrieves these values through `req.body`, checks that each required field is a non-empty string, and inserts the student into the `students` table.
 
-The request is processed as follows:
+The SQL operation uses a parameterized query and returns the newly created database record.
 
-1. **Route matching:** Express matches the incoming GET request to `/students/:id`.
-2. **Parameter extraction:** `req.params.id` retrieves the student ID supplied in the URL.
-3. **Database query:** `pool.query()` executes a parameterized SQL query against the `students` table. The `$1` placeholder represents the value supplied separately in the second argument, helping prevent SQL injection.
-4. **Database results:** The `pg` library returns the query results. The `result.rows` property contains the matching database records.
-5. **HTTP response:** `res.json(result.rows)` sends the retrieved records back to the client as a JSON response.
+**Creating an Attendance Session**
 
-**Error Handling**
+The `POST /attendance_sessions` endpoint creates a new attendance session.
 
-The route uses `try` and `catch` blocks to handle errors during database operations.
+Its request body contains the course identifier:
 
-- If the query succeeds, Express returns the resulting records as JSON.
-- If the query succeeds but finds no matching student, `result.rows` is an empty array (`[]`). The current implementation returns this array with HTTP status `200 OK`.
-- If the database operation fails, execution enters the `catch` block, logs the error on the server, and returns an HTTP `500 Internal Server Error` response.
+```json
+{
+    "course_id": "CS498"
+}
+```
 
-This separation allows the backend to distinguish between a successful query that returns no records and an actual database operation failure.
+The backend validates that `course_id` is a non-empty string before inserting the session into the `attendance_sessions` table.
 
-**Handling Queries That Return Multiple Records**
+The backend also assigns an expiration timestamp by calculating 15 seconds beyond the current database timestamp:
 
-The previous example demonstrates retrieving a student's information using a unique student ID. Because the `student_id` column has a UNIQUE constraint, this query can return at most one matching student record.
+```sql
+CURRENT_TIMESTAMP + INTERVAL '15 seconds'
+```
 
-However, not all database queries are limited to a single result. For example, a course can have multiple attendance sessions throughout a semester. The backend must therefore be able to retrieve and return multiple matching database records when necessary.
+The database returns the newly created session record, including its generated session ID and expiration timestamp.
 
-The following example demonstrates how this works using the `GET /courses/:course_id/sessions` endpoint:
+**Recording Student Attendance**
 
-**Returning Multiple Database Records**
+The `POST /attendance_records` endpoint creates an attendance record associating a student with an attendance session.
 
-A SQL query using `SELECT` can return multiple rows when more than one database record matches the specified condition.
+Its request body contains:
 
-For example, the following query retrieves all attendance sessions associated with a particular course:
+```json
+{
+    "session_id": 2,
+    "UK_ID": "12345678",
+    "device_id": "macbook-air-sam"
+}
+```
+
+The backend performs the following operations:
+
+1. Validates that `session_id` is a number.
+2. Checks that `UK_ID` and `device_id` are non-empty strings.
+3. Checks that the specified attendance session exists and has not expired.
+4. Inserts a new record into `attendance_records`, associating the session with the student identified by their UK ID and the supplied device ID.
+5. Returns the newly created attendance record.
+
+The session expiration check is important because it prevents the backend from accepting an attendance submission for a session that has already expired.
+
+#### Read Operations (GET)
+
+GET requests retrieve existing records from the database without creating or modifying them.
+
+**Retrieving a Student**
+
+The `GET /students/:id` endpoint retrieves a student using their UK ID.
+
+For example:
+
+```http
+GET /students/12345678
+```
+
+The backend extracts the supplied ID from `req.params.id` and executes a parameterized SQL query against the `students` table.
+
+The query uses the `UK_ID` column to locate the corresponding student.
+
+If a matching student exists, the backend returns the matching database record as JSON. If no matching student exists, the query returns an empty array.
+
+**Retrieving Attendance Sessions for a Course**
+
+The `GET /courses/:course_id/sessions` endpoint retrieves attendance sessions associated with a particular course.
+
+For example:
+
+```http
+GET /courses/CS498/sessions
+```
+
+The backend extracts the course identifier from `req.params.course_id` and executes a query against the `attendance_sessions` table.
+
+Conceptually, the query is:
 
 ```sql
 SELECT * FROM attendance_sessions WHERE course_id = $1
 ```
 
-If the course has three attendance sessions, PostgreSQL returns all three matching records.
+The `$1` placeholder represents the course identifier supplied separately as a query parameter to the PostgreSQL client.
 
-The `pg` library makes these records available through `result.rows`, which is an array of objects representing the returned database rows.
+A course can have multiple attendance sessions throughout a semester. Therefore, this endpoint can return multiple database records.
 
-For example, if CS498 has three attendance sessions, `result.rows` might contain:
+**Retrieving Attendance Records for a Student**
+
+The `GET /students/:id/records` endpoint retrieves attendance records associated with a particular student.
+
+For example:
+
+```http
+GET /students/12345678/records
+```
+
+The backend uses the supplied UK ID to identify the corresponding student in the `students` table. It then retrieves attendance records associated with that student's internal database ID.
+
+This allows the application to retrieve a student's attendance history without requiring the client to know the student's internal PostgreSQL ID.
+
+#### Delete Operations (DELETE)
+
+DELETE requests remove existing records from the database.
+
+**Deleting a Student**
+
+The `DELETE /students/:UK_ID` endpoint deletes a student using their UK ID.
+
+For example:
+
+```http
+DELETE /students/12345678
+```
+
+The backend attempts to delete the matching student record and returns the deleted record in its response.
+
+If no matching student exists, the endpoint returns HTTP status `404 Not Found`.
+
+**Deleting an Attendance Session**
+
+The `DELETE /attendance_sessions/:session_id` endpoint deletes an attendance session using its session ID.
+
+For example:
+
+```http
+DELETE /attendance_sessions/2
+```
+
+The backend attempts to delete the specified session.
+
+If the session does not exist, it returns HTTP status `404 Not Found`. Otherwise, it returns a confirmation message and the deleted session record.
+
+The database's foreign-key relationships determine how associated attendance records are handled when a session is deleted.
+
+**Deleting a Specific Student Attendance Record**
+
+The `DELETE /attendance_sessions/:session_id/students/:UK_ID` endpoint removes a particular student's attendance record from a specified session.
+
+For example:
+
+```http
+DELETE /attendance_sessions/2/students/12345678
+```
+
+The backend uses the session ID and UK ID to identify the attendance record to delete.
+
+This operation removes the student's attendance record from that particular session rather than deleting the student or the entire session.
+
+If no matching attendance record exists, the endpoint returns HTTP status `404 Not Found`.
+
+#### Parameterized SQL Queries
+
+The backend uses parameterized SQL queries when supplying values to database operations.
+
+For example:
+
+```javascript
+const result = await pool.query(
+    "SELECT * FROM students WHERE UK_ID = $1",
+    [studentId]
+);
+```
+
+The SQL statement contains a `$1` placeholder. The actual value is supplied separately through the array in the second argument.
+
+The PostgreSQL client handles the parameter separately from the SQL statement itself.
+
+This is important because it helps prevent SQL injection, a vulnerability in which an attacker attempts to manipulate a database query by supplying malicious input.
+
+Rather than directly inserting user-provided values into SQL strings, the application supplies them as parameters.
+
+#### Database Query Results
+
+The `pg` library returns query results through an object containing several properties.
+
+One of the most commonly used properties is `result.rows`.
+
+The `result.rows` property contains an array of objects representing the records returned by the SQL query.
+
+For example, if a course has three attendance sessions, the result might resemble:
 
 ```javascript
 [
     {
         session_id: 1,
         course_id: "CS498",
-        expires_at: "2026-11-02T10:15:00",
-        created_at: "2026-11-02T10:00:00"
+        expires_at: "2026-11-02T10:00:15"
     },
     {
         session_id: 2,
         course_id: "CS498",
-        expires_at: "2026-11-04T10:15:00",
-        created_at: "2026-11-04T10:00:00"
+        expires_at: "2026-11-04T10:00:15"
     },
     {
         session_id: 3,
         course_id: "CS498",
-        expires_at: "2026-11-06T10:15:00",
-        created_at: "2026-11-06T10:00:00"
+        expires_at: "2026-11-06T10:00:15"
     }
 ]
 ```
@@ -498,9 +707,61 @@ Depending on the query results:
 - One matching record: `result.rows` contains an array with one object.
 - Multiple matching records: `result.rows` contains an array with multiple objects.
 
-The backend then uses `res.json(result.rows)` to return the entire array to the client.
+For INSERT and DELETE operations, the backend also uses SQL's `RETURNING` clause to retrieve the affected database record.
 
-This is particularly useful for AttendMe because a single course can have multiple attendance sessions throughout a semester.
+This allows the application to return the newly created or deleted record to the client without executing a separate SELECT query.
+
+#### HTTP Responses and Error Handling
+
+After processing a request, the backend sends an HTTP response to the client.
+
+The response typically contains a status code and, when appropriate, a JSON body.
+
+Common responses in the current implementation include:
+
+| HTTP Status | Meaning |
+|---|---|
+| `200 OK` | The request was successfully processed. |
+| `201 Created` | Not currently used by the supplied routes; the POST routes return their results using the default successful response status. |
+| `400 Bad Request` | The request contains invalid or missing required input. |
+| `404 Not Found` | The requested record does not exist. |
+| `500 Internal Server Error` | A database operation or other server-side operation failed. |
+
+The route handlers use `try` and `catch` blocks to handle errors during database operations.
+
+For example:
+
+```javascript
+try {
+    const result = await pool.query(
+        "SELECT * FROM students WHERE UK_ID = $1",
+        [studentId]
+    );
+
+    res.json(result.rows);
+} catch (err) {
+    console.error(err.message);
+    res.status(500).json({ error: "Database connection failed" });
+}
+```
+
+If the database query succeeds, Express returns the results as JSON.
+
+If an error occurs, execution enters the `catch` block. The backend logs the error message on the server and returns an HTTP `500 Internal Server Error` response.
+
+The current implementation uses a general error message in its HTTP response rather than exposing the underlying database error to the client.
+
+#### Frontend and Backend Integration Status
+
+Although the backend provides API endpoints for student registration, attendance session creation, and attendance recording, the current frontend does not yet make HTTP requests to these endpoints.
+
+The professor portal currently generates demonstration session information and QR codes in the browser. The student portal also handles its demonstration attendance workflow in the browser.
+
+Consequently, the frontend's demonstration session IDs and QR-code tokens are not currently connected to the database-generated session IDs or backend attendance-validation process.
+
+The backend API and database operations can be tested independently using an HTTP client such as the VS Code REST Client with the repository's `requests.rest` file.
+
+Full end-to-end integration between the frontend and backend remains a separate development task.
 
 ## 3. Deployment and Infrastructure
 
@@ -545,7 +806,9 @@ The deployed application uses the following architecture:
                        Network
 ```
 
-The browser communicates with the application through the Ubuntu server's published port 9000. The Express backend communicates with PostgreSQL through the internal Docker network using the database service name `db` and port `5432`.
+The browser communicates with the Express server through the Ubuntu server's published port 9000 to retrieve the frontend's static files. 
+
+The Express backend communicates with PostgreSQL through the internal Docker network using the database service name db and port 5432.
 
 The database port is not published to the Ubuntu host. External clients therefore access the application through Express rather than connecting directly to PostgreSQL.
 
@@ -1429,7 +1692,7 @@ The server should have:
 - Access to the private AttendMe repository.
 - Network access to retrieve the required Docker images.
 
-The deployment documented here was tested on Ubuntu 26.04.1 LTS with Docker Engine 29.8.1 and Docker Compose 5.5.1.
+The deployment documented here was tested on Ubuntu 26.04.1 LTS with Docker Engine 29.9.3 and Docker Compose 5.7.0.
 
 **1. Clone the Repository**
 
