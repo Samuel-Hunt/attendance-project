@@ -38,9 +38,11 @@ app.get('/students/:id', async(req,res) => {
 // GET route for attendance_sessions by course_id
 app.get('/courses/:course_id/sessions', async(req,res) => {
     // Error handling
-    try {
+    
+    try { 
         // pulling id out of URL
-        const course_ID = req.params.course_id
+        // Make case-insensitive for course_id, remove spacing
+        const course_ID = req.params.course_id.trim().toUpperCase();
         // execution of the request
         const result = await pool.query(
             "SELECT * FROM attendance_sessions WHERE course_id = $1",
@@ -79,6 +81,8 @@ app.get('/students/:id/records', async(req,res) => {
         res.status(500).json({error: "Database connection failed"});
     }
 });
+
+// GEt route for attendance records by linkblue and reference code for a specific session
 
 //POST route for adding a new student to the database
 app.post('/students', async(req,res) => {
