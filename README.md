@@ -1,4 +1,4 @@
-### README Version 1.2
+### README Version 1.3
 
 # AttendMe — Deployment and Administration Guide
 
