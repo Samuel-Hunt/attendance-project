@@ -7,17 +7,18 @@ CREATE TABLE IF NOT EXISTS students (
 );
 
 CREATE TABLE IF NOT EXISTS attendance_sessions (
-   session_id SERIAL PRIMARY KEY,
+   session_serial_id SERIAL PRIMARY KEY,
    course_id VARCHAR(20) NOT NULL,
    expires_at TIMESTAMP NOT NULL,
-   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+   session_id Varchar(50) UNIQUE NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS attendance_records (
     record_id SERIAL PRIMARY KEY,
-    session_id INT REFERENCES attendance_sessions(session_id) ON DELETE CASCADE,
+    session_serial_id INT REFERENCES attendance_sessions(session_serial_id) ON DELETE CASCADE,
     student_id INT REFERENCES students(id) ON DELETE CASCADE,
     device_id VARCHAR(50) NOT NULL,
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-CONSTRAINT unique_student_session UNIQUE (session_id, student_id)
+CONSTRAINT unique_student_session UNIQUE (session_serial_id, student_id)
     );

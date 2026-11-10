@@ -143,21 +143,21 @@ app.post('/attendance_sessions', async(req,res) => {
 app.post('/attendance_records', async(req,res) => {
     try {
         // pulling attendance record data from the request body
-        const { session_id, UK_ID, device_id } = req.body;
+        const { session_serial_id, UK_ID, device_id } = req.body;
         // Validate check-in data before saving
         if (
-            typeof session_id !== 'number' || 
+            typeof session_serial_id !== 'number' || 
             typeof UK_ID !== 'string' || !UK_ID.trim() ||
             typeof device_id !== 'string' || !device_id.trim()
         ) {
             return res.status(400).json({ 
-                error: "Invalid check-in data provided. session_id must be a number, and UK_ID/device_id must be strings." 
+                error: "Invalid check-in data provided. session_serial_id must be a number, and UK_ID/device_id must be strings." 
             });
         }
         // Check that the attendance session exists and has not expired
         const sessionCheck = await pool.query(
-          "SELECT session_id FROM attendance_sessions WHERE session_id = $1 AND expires_at > CURRENT_TIMESTAMP",
-          [session_id]
+          "SELECT session_serial_id FROM attendance_sessions WHERE session_serial_id = $1 AND expires_at > CURRENT_TIMESTAMP",
+          [session_serial_id]
         );
         
         if (sessionCheck.rows.length === 0) {
@@ -167,8 +167,8 @@ app.post('/attendance_records', async(req,res) => {
     }
         // execution of the request
         const result = await pool.query(
-            "INSERT INTO attendance_records (session_id, student_id, device_id) VALUES ($1, (SELECT id FROM students WHERE UK_ID = $2), $3) RETURNING *",
-            [session_id, UK_ID, device_id]
+            "INSERT INTO attendance_records (session_serial_id, student_id, device_id) VALUES ($1, (SELECT id FROM students WHERE UK_ID = $2), $3) RETURNING *",
+            [session_serial_id, UK_ID, device_id]
         );
         // return query request
         res.json(result.rows[0]);
@@ -214,13 +214,13 @@ app.delete('/students/:UK_ID', async(req,res) => {
 });
 
 // DELETE route for removing an attendance session
-app.delete('/attendance_sessions/:session_id', async(req, res) => {
+app.delete('/attendance_sessions/:session_serial_id', async(req, res) => {
     try {
-        const session_id = req.params.session_id;
+        const session_serial_id = req.params.session_serial_id;
         // execution of the request
         const result = await pool.query(
-            "DELETE FROM attendance_sessions WHERE session_id = $1 RETURNING *",
-            [session_id]
+            "DELETE FROM attendance_sessions WHERE session_serial_id = $1 RETURNING *",
+            [session_serial_id]
         );
         // Check if session can be found
         if (result.rows.length === 0) {
@@ -236,16 +236,16 @@ app.delete('/attendance_sessions/:session_id', async(req, res) => {
 
 // DELETE route for removing a specific attendance record
 // finds a record based on session and student, and deletes specific record
-app.delete('/attendance_sessions/:session_id/students/:UK_ID', async(req, res) => {
+app.delete('/attendance_sessions/:session_serial_id/students/:UK_ID', async(req, res) => {
     try {
-        const { session_id, UK_ID } = req.params;
+        const { session_serial_id, UK_ID } = req.params;
         // execution of the request
         const result = await pool.query(
             `DELETE FROM attendance_records 
-             WHERE session_id = $1 
+             WHERE session_serial_id = $1 
              AND student_id = (SELECT id FROM students WHERE UK_ID = $2) 
              RETURNING *`,
-            [session_id, UK_ID]
+            [session_serial_id, UK_ID]
         );
         // Check if the record can be found
         if (result.rows.length === 0) {
