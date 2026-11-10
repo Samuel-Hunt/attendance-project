@@ -824,7 +824,14 @@ This separation provides a clear division of responsibilities:
 
 Docker is used to package and run the AttendMe application and its database in isolated environments called containers.
 
-Several Docker concepts are important to understanding the deployment.
+The AttendMe deployment uses two containers:
+
+- `attendme_app`: Runs the Node.js/Express application.
+- `cs498_postgres`: Runs the PostgreSQL database server.
+
+These containers operate independently but communicate through a shared Docker network managed by Docker Compose.
+
+Several Docker concepts are important to understanding how this deployment works.
 
 **Docker Images**
 
@@ -832,23 +839,84 @@ An image is a packaged template used to create containers. It contains the files
 
 For AttendMe, two images are used:
 
-- `node:22-bookworm-slim`: An official Node.js image used as the foundation for the application image.
+- `node:22-bookworm-slim`: An official Node.js image used as the foundation for the custom AttendMe application image.
 - `postgres:16-alpine`: An official PostgreSQL image used to run the database.
 
 The application image is built specifically for AttendMe using the project's Dockerfile. The PostgreSQL image is obtained from the official PostgreSQL image repository rather than built from a custom Dockerfile.
 
+An image is not the same thing as a container. The image is the template, while the container is the actual running instance created from that template.
+
 **Docker Containers**
 
-A container is a running instance of an image.
+A container is an isolated runtime environment created from a Docker image.
 
-The AttendMe deployment creates two containers:
+The AttendMe deployment creates two containers, each responsible for a different part of the application.
 
-- `attendme_app`: Runs the Node.js/Express application.
-- `cs498_postgres`: Runs the PostgreSQL database server.
+| Container | Software | Responsibility |
+|---|---|---|
+| `attendme_app` | Node.js and Express | Runs the AttendMe application, serves the frontend, and provides the backend API endpoints. |
+| `cs498_postgres` | PostgreSQL 16 | Runs the database management system and stores and retrieves application data. |
 
-Containers provide isolated runtime environments, allowing the application and database to operate independently while communicating over a shared Docker network.
+**Application Container: `attendme_app`**
 
-A container can be stopped, restarted, or removed without necessarily removing the image or persistent data associated with it.
+The `attendme_app` container runs the Node.js/Express application.
+
+Its image is built using the project's Dockerfile, which establishes a Node.js environment, copies the application source code into the image, installs the required dependencies, and defines the application startup command.
+
+When the container starts, Docker executes:
+
+```bash
+npm start
+```
+
+The `start` script in `package.json` executes `node server.js`, which launches the Express application.
+
+Express listens on port `9000` inside the container and serves the frontend's static files from `frontend/public/`.
+
+The application container is therefore responsible for handling incoming HTTP requests and running the backend application code.
+
+**Database Container: `cs498_postgres`**
+
+The `cs498_postgres` container runs PostgreSQL 16 using the official `postgres:16-alpine` image.
+
+Unlike the application container, this container does not run the AttendMe Node.js application. Its responsibility is to operate the database management system.
+
+PostgreSQL manages the `CS498` database and its tables:
+
+- `students`
+- `attendance_sessions`
+- `attendance_records`
+
+When the backend needs to retrieve or modify database information, it establishes a connection to PostgreSQL and sends SQL queries.
+
+For example:
+
+```sql
+SELECT * FROM students;
+```
+
+PostgreSQL executes the query and returns the results to the application.
+
+The database container listens on port `5432` internally. This port is not published to the Ubuntu host because the application communicates with PostgreSQL through the internal Docker network.
+
+**How the Two Containers Work Together**
+
+The application and database containers have separate responsibilities, but they work together to support the AttendMe deployment.
+
+The general communication path is:
+
+1. A user accesses the AttendMe application through a web browser.
+2. The browser sends an HTTP request to the Ubuntu server on port `9000`.
+3. Docker forwards the request to the `attendme_app` container.
+4. Express handles the request and serves the appropriate frontend files or processes an application API request.
+5. When backend functionality requires database access, the application connects to PostgreSQL through the Docker network.
+6. PostgreSQL processes the database query and returns the results to the application.
+
+The application container and database container are separate environments. The application does not need PostgreSQL installed inside its own container, and the database does not need Node.js or Express installed inside its container.
+
+This separation allows the application and database to be managed independently.
+
+For example, the application container can be rebuilt or recreated without necessarily deleting the database container's persistent data.
 
 **Docker Compose Services**
 
@@ -857,15 +925,66 @@ Docker Compose provides a way to define and manage multiple related containers t
 A Compose service describes how a particular application component should run. Its configuration can specify:
 
 - Which image to use or how to build one.
+- The container name.
 - Environment variables.
 - Port mappings.
 - Storage mounts.
 - Restart policies.
 - Dependencies on other services.
 
-The AttendMe deployment defines two services: `app` and `db`.
+The AttendMe deployment defines two services in `docker-compose.yml`:
+
+- `app`: Defines how the application container is built and run.
+- `db`: Defines how the PostgreSQL container is run.
 
 A service is the logical configuration managed by Compose, while a container is the actual running instance created from that configuration.
+
+For example, the database service is defined as:
+
+```yaml
+db:
+  image: postgres:16-alpine
+  container_name: cs498_postgres
+```
+
+In this configuration:
+
+- `db` is the Docker Compose service name.
+- `postgres:16-alpine` identifies the image used by the service.
+- `cs498_postgres` is the name assigned to the actual container.
+
+The application service follows the same distinction:
+
+```yaml
+app:
+  build: .
+  container_name: attendme_app
+```
+
+Here, `app` is the service name, while `attendme_app` is the actual container name.
+
+This distinction is important because Docker Compose commands can refer to services by their service names. For example:
+
+```bash
+docker compose logs app
+docker compose logs db
+```
+
+These commands retrieve logs from the containers associated with the `app` and `db` services.
+
+**Container Lifecycle and Persistent Data**
+
+Containers can be started, stopped, restarted, and removed independently of the images used to create them.
+
+Removing a container does not automatically remove its image or any separately managed persistent storage.
+
+This distinction is particularly important for the PostgreSQL container.
+
+The database's persistent files are stored in a Docker named volume called `postgres_data`, rather than relying solely on the container's writable filesystem.
+
+Consequently, removing and recreating `cs498_postgres` does not automatically delete the existing database contents, provided that the `postgres_data` volume is preserved.
+
+The relationship between containers and persistent storage is explained further in Section 3.8.
 
 ### 3.3 Application Dockerfile
 
@@ -1677,6 +1796,51 @@ The `-v` option should therefore be used carefully and only when intentionally r
 
 For normal shutdown and redeployment, use `docker compose down` without `-v`.
 
+**Understanding Container Removal Versus Volume Removal**
+
+The PostgreSQL container and its named volume have separate lifecycles.
+
+The `cs498_postgres` container provides the runtime environment for PostgreSQL, while `postgres_data` stores the actual database files.
+
+This is similar to a computer and its hard drive: removing the computer does not necessarily destroy the information stored on a separate drive.
+
+The following commands demonstrate the distinction:
+
+**Stopping and removing containers while preserving database data**
+
+```bash
+docker compose down
+```
+
+This command:
+
+- Stops the application and database containers.
+- Removes the Compose-managed containers.
+- Removes the default Compose network.
+- Preserves the named `postgres_data` volume.
+
+The containers can subsequently be recreated using:
+
+```bash
+docker compose up -d
+```
+
+When the new PostgreSQL container starts, it reconnects to the existing `postgres_data` volume. The previously stored database contents remain available.
+
+**Removing containers and their persistent database data**
+
+```bash
+docker compose down -v
+```
+
+The `-v` option instructs Docker Compose to remove the Compose-managed named volumes in addition to the containers and network.
+
+In AttendMe, this removes `postgres_data` and permanently deletes the PostgreSQL database files stored in that volume.
+
+When the deployment is started again, Docker creates a new empty named volume. PostgreSQL initializes a new database and executes the mounted `init.sql` script because the database data directory has not previously been initialized.
+
+**Important distinction:** The bind mount for `./database/init.sql` is not deleted by `docker compose down -v`. The SQL file remains in the project directory on the Ubuntu host. The command removes the named volume, not the original initialization file.
+
 ### 3.9 Deployment Procedure
 
 The following procedure describes how to deploy AttendMe on a fresh Ubuntu server.
@@ -2013,6 +2177,59 @@ docker compose up -d
 ```
 
 Docker can reuse cached build layers when their inputs have not changed, reducing unnecessary work during subsequent builds.
+
+**Completely Resetting and Rebuilding the Deployment**
+
+Sometimes it is useful to remove the existing containers and database volume and perform a completely fresh deployment.
+
+The following command removes the Compose-managed containers, named volumes, locally built images, and orphaned containers:
+
+```bash
+docker compose down --volumes --rmi local --remove-orphans
+```
+
+The options perform the following operations:
+
+| Option | Purpose |
+|---|---|
+| `down` | Stops and removes the Compose-managed containers and default network. |
+| `--volumes` | Removes Compose-managed named volumes, including `postgres_data`. |
+| `--rmi local` | Removes locally built service images. |
+| `--remove-orphans` | Removes containers associated with the project that are not defined in the current Compose configuration. |
+
+**Warning:** Removing `postgres_data` permanently deletes the existing database contents. This procedure should only be used when intentionally resetting the database.
+
+The bind-mounted initialization file `./database/init.sql` remains on the Ubuntu host and is not deleted.
+
+After removing the existing deployment, the application can be rebuilt and started using:
+
+```bash
+docker compose up -d --build
+```
+
+Docker rebuilds the application image, creates new containers, and starts the services.
+
+Because the previous PostgreSQL volume was removed, Docker creates a new empty volume. PostgreSQL then performs its initial database setup and executes `database/init.sql` through the configured bind mount.
+
+The deployment can be checked using:
+
+```bash
+docker compose ps
+```
+
+Application and database logs can be inspected using:
+
+```bash
+docker compose logs --tail=30
+```
+
+The database tables can be verified using:
+
+```bash
+docker compose exec db psql -U postgres -d CS498 -c "\dt"
+```
+
+This procedure produces a fresh deployment with newly initialized database tables.
 
 **Docker Socket Permissions**
 
