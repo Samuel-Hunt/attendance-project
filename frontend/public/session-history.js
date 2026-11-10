@@ -1,5 +1,6 @@
 const historyForm = document.getElementById("sessionHistoryForm");
 const courseIdInput = document.getElementById("historyCourseId");
+const sessionIdInput = document.getElementById("historySessionId");
 const historyStatus = document.getElementById("sessionHistoryStatus");
 const historyResults = document.getElementById("sessionHistoryResults");
 const historyRows = document.getElementById("sessionHistoryRows");
@@ -15,6 +16,7 @@ historyForm.addEventListener("submit", async (event) => {
     if (historySubmit.disabled) return;
 
     const courseId = courseIdInput.value.trim();
+    const sessionId = sessionIdInput.value === "" ? null : sessionIdInput.valueAsNumber;
     historyResults.hidden = true;
     historyRows.replaceChildren();
 
@@ -26,13 +28,17 @@ historyForm.addEventListener("submit", async (event) => {
 
     historySubmit.disabled = true;
     courseIdInput.readOnly = true;
+    sessionIdInput.readOnly = true;
     historyStatus.textContent = `Loading sessions for ${courseId}…`;
 
     try {
         const response = await fetch(`/courses/${encodeURIComponent(courseId)}/sessions`);
         if (!response.ok) throw new Error(`Session lookup failed (${response.status})`);
 
-        const sessions = await response.json();
+        const courseSessions = await response.json();
+        const sessions = sessionId === null
+            ? courseSessions
+            : courseSessions.filter(session => session.session_id === sessionId);
         sessions.sort((first, second) => Date.parse(second.created_at) - Date.parse(first.created_at));
 
         for (const session of sessions) {
@@ -43,13 +49,19 @@ historyForm.addEventListener("submit", async (event) => {
         }
 
         historyResults.hidden = sessions.length === 0;
-        historyStatus.textContent = sessions.length
-            ? `Showing ${sessions.length} saved session(s) for ${courseId}. Times are local.`
-            : `No saved sessions found for ${courseId}.`;
+        if (sessions.length) {
+            historyStatus.textContent =
+                `Showing ${sessions.length} saved session(s) for ${courseId}. Times are local.`;
+        } else if (sessionId !== null) {
+            historyStatus.textContent = `No session with ID ${sessionId} found for ${courseId}.`;
+        } else {
+            historyStatus.textContent = `No saved sessions found for ${courseId}.`;
+        }
     } catch {
         historyStatus.textContent = "Could not load session history. Check the server connection and try again.";
     } finally {
         historySubmit.disabled = false;
         courseIdInput.readOnly = false;
+        sessionIdInput.readOnly = false;
     }
 });
