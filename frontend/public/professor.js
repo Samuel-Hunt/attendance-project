@@ -50,6 +50,7 @@ if (sessionForm) {
 
         const sessionDate =
             document.getElementById("sessionDate").value;
+        const durationMinutes = Number(document.getElementById("sessionDuration").value);
 
         if (!className || !courseNumber || !sectionNumber || !sessionDate) {
             alert("Please complete all required fields.");
@@ -66,7 +67,8 @@ if (sessionForm) {
             courseNumber: courseNumber,
             sectionNumber: sectionNumber,
             sessionDate: sessionDate,
-            durationMinutes: Number(document.getElementById("sessionDuration").value),
+            durationMinutes: durationMinutes,
+            expiresAt: Date.now() + durationMinutes * 60_000,
             sessionId: sessionId,
             active: true
         };
@@ -89,6 +91,8 @@ if (sessionForm) {
 ========================================= */
 
 const qrContainer = document.getElementById("qrcode");
+const copyLinkButton = document.getElementById("copyLinkButton");
+const endSessionButton = document.getElementById("endSessionButton");
 
 if (qrContainer) {
 
@@ -116,9 +120,11 @@ if (qrContainer) {
         } else {
 
             displaySessionInformation();
-            generateStudentLink();
-            generateQRCode();
-            startQRRotation();
+            if (!expireSessionIfDue()) {
+                generateStudentLink();
+                generateQRCode();
+                startQRRotation();
+            }
 
         }
     }
@@ -197,12 +203,10 @@ function generateStudentLink() {
    STEP 5: COPY STUDENT LINK
 ========================================= */
 
-const copyLinkButton =
-    document.getElementById("copyLinkButton");
-
 if (copyLinkButton) {
 
     copyLinkButton.addEventListener("click", async function() {
+        if (expireSessionIfDue()) return;
 
         const copyMessage =
             document.getElementById("copyMessage");
@@ -320,6 +324,7 @@ function startQRRotation() {
     }
 
     qrTimer = setInterval(function() {
+        if (expireSessionIfDue()) return;
 
         secondsRemaining--;
 
@@ -338,12 +343,27 @@ function startQRRotation() {
    STEP 9: END ATTENDANCE SESSION
 ========================================= */
 
-const endSessionButton =
-    document.getElementById("endSessionButton");
+function expireSessionIfDue() {
+    if (currentSession?.expiresAt == null || Date.now() < currentSession.expiresAt) {
+        return false;
+    }
+
+    clearInterval(qrTimer);
+    qrTimer = null;
+    qrContainer.replaceChildren();
+    generatedStudentLink = "";
+    copyLinkButton.disabled = true;
+    endSessionButton.disabled = true;
+    document.getElementById("countdown").textContent = "0";
+    document.getElementById("qrStatus").textContent = "Session expired.";
+    document.getElementById("copyMessage").textContent = "";
+    return true;
+}
 
 if (endSessionButton) {
 
     endSessionButton.addEventListener("click", function() {
+        if (expireSessionIfDue()) return;
 
         const confirmation = confirm(
             "Are you sure you want to end this attendance session?"
