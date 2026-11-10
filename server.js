@@ -185,7 +185,8 @@ app.post('/attendance_records', async(req,res) => {
     res.status(500).json({
         error: "Database connection failed"
     });
-}
+    }
+});
 
 
 
@@ -261,4 +262,3 @@ app.delete('/attendance_sessions/:session_id/students/:UK_ID', async(req, res) =
 app.listen(9000, () => {
     console.log("=== SERVER RESTARTED: NEW ROUTES ACTIVE ===");
 });
-
