@@ -66,6 +66,7 @@ if (sessionForm) {
             courseNumber: courseNumber,
             sectionNumber: sectionNumber,
             sessionDate: sessionDate,
+            durationMinutes: Number(document.getElementById("sessionDuration").value),
             sessionId: sessionId,
             active: true
         };
@@ -144,6 +145,11 @@ function displaySessionInformation() {
 
     document.getElementById("displaySessionId").textContent =
         currentSession.sessionId;
+
+    document.getElementById("displayDuration").textContent =
+        currentSession.durationMinutes == null
+            ? "Not set"
+            : `${currentSession.durationMinutes} minutes`;
 }
 
 
