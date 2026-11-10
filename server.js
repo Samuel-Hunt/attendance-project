@@ -115,6 +115,7 @@ app.post('/students', async(req,res) => {
     }
 });
 
+// NEED TO ADD VALIDATION FOR SESSION_ID IN ATTENDANCE_SESSIONS TABLE
 app.post('/attendance_sessions', async(req,res) => {
     try {
         // pulling attendance session data from the request body
