@@ -174,10 +174,19 @@ app.post('/attendance_records', async(req,res) => {
         res.json(result.rows[0]);
         // if an error occurs with the database or query, catch the error
     } catch (err) {
-        console.error(err.message);
-        res.status(500).json({error: "Database connection failed"});
+    console.error(err.message);
+
+    if (err.code === '23505') {
+        return res.status(409).json({
+            error: "Student has already checked in for this session"
+        });
     }
-});
+
+    res.status(500).json({
+        error: "Database connection failed"
+    });
+}
+
 
 
 // DELETE routes
