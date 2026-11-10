@@ -30,7 +30,7 @@ app.get('/students/:id', async(req,res) => {
 
 
     } catch (err) {
-        // if an error occurs with the databse or query, catch the error
+        // if an error occurs with the database or query, catch the error
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
     }
@@ -52,7 +52,7 @@ app.get('/courses/:course_id/sessions', async(req,res) => {
 
 
     } catch (err) {
-        // if an error occurs with the databse or query, catch the error
+        // if an error occurs with the database or query, catch the error
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
     }
@@ -74,7 +74,7 @@ app.get('/students/:id/records', async(req,res) => {
 
 
     } catch (err) {
-        // if an error occurs with the databse or query, catch the error
+        // if an error occurs with the database or query, catch the error
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
     }
@@ -108,7 +108,7 @@ app.post('/students', async(req,res) => {
         );
         // return query request
         res.json(result.rows[0]);
-        // if an error occurs with the databse or query, catch the error
+        // if an error occurs with the database or query, catch the error
     } catch (err) {
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
@@ -133,7 +133,7 @@ app.post('/attendance_sessions', async(req,res) => {
         );
         // return query request
         res.json(result.rows[0]);
-        // if an error occurs with the databse or query, catch the error
+        // if an error occurs with the database or query, catch the error
     } catch (err) {
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
@@ -172,7 +172,7 @@ app.post('/attendance_records', async(req,res) => {
         );
         // return query request
         res.json(result.rows[0]);
-        // if an error occurs with the databse or query, catch the error
+        // if an error occurs with the database or query, catch the error
     } catch (err) {
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
@@ -186,13 +186,16 @@ app.post('/attendance_records', async(req,res) => {
 app.delete('/students/:UK_ID', async(req,res) => {
     try {
         const UK_ID = req.params.UK_ID;
+        // execution of the request
         const result = await pool.query(
             "DELETE FROM students WHERE UK_ID = $1 RETURNING *",
             [UK_ID]
         );
+        // Check if student can be found
         if (result.rows.length === 0) {
             return res.status(404).json({ error: "Student not found" });
         }
+        // return query request
         res.json({ message: "Student deleted successfully", student: result.rows[0] });
     } catch (err) {
         console.error(err.message);
@@ -204,14 +207,16 @@ app.delete('/students/:UK_ID', async(req,res) => {
 app.delete('/attendance_sessions/:session_id', async(req, res) => {
     try {
         const session_id = req.params.session_id;
-
+        // execution of the request
         const result = await pool.query(
             "DELETE FROM attendance_sessions WHERE session_id = $1 RETURNING *",
             [session_id]
         );
+        // Check if session can be found
         if (result.rows.length === 0) {
             return res.status(404).json({ error: "Session not found" });
         }
+        // return query request
         res.json({ message: "Session deleted successfully", session: result.rows[0] });
     } catch (err) {
         console.error(err.message);
@@ -224,7 +229,7 @@ app.delete('/attendance_sessions/:session_id', async(req, res) => {
 app.delete('/attendance_sessions/:session_id/students/:UK_ID', async(req, res) => {
     try {
         const { session_id, UK_ID } = req.params;
-        
+        // execution of the request
         const result = await pool.query(
             `DELETE FROM attendance_records 
              WHERE session_id = $1 
@@ -232,18 +237,18 @@ app.delete('/attendance_sessions/:session_id/students/:UK_ID', async(req, res) =
              RETURNING *`,
             [session_id, UK_ID]
         );
-        
+        // Check if the record can be found
         if (result.rows.length === 0) {
             return res.status(404).json({ error: "Check-in record not found for this student in this session" });
         }
-        
+        // return query request
         res.json({ message: "Student check-in removed", deletedRecord: result.rows[0] });
     } catch (err) {
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
     }
 });
-
+// Start the server and listen on port 9000
 app.listen(9000, () => {
     console.log("=== SERVER RESTARTED: NEW ROUTES ACTIVE ===");
 });
