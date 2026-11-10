@@ -49,7 +49,34 @@
 
         </div>
 
+        <section class="prof-card mt-4" aria-labelledby="sessionHistoryTitle">
+            <h3 id="sessionHistoryTitle">Course Session History</h3>
+            <form id="sessionHistoryForm">
+                <label for="historyCourseId" class="form-label">Course ID</label>
+                <div class="input-group">
+                    <input id="historyCourseId" class="form-control"
+                           type="text" maxlength="20" placeholder="CS498" required>
+                    <button class="btn btn-primary" type="submit">Find Sessions</button>
+                </div>
+            </form>
+            <p id="sessionHistoryStatus" class="mt-3 mb-0" role="status"></p>
+            <div id="sessionHistoryResults" class="table-responsive mt-3" hidden>
+                <table class="table table-sm">
+                    <caption class="visually-hidden">Course sessions saved in the database</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Session ID</th>
+                            <th scope="col">Created</th>
+                            <th scope="col">Expires</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sessionHistoryRows"></tbody>
+                </table>
+            </div>
+        </section>
+
     </div>
 
+    <script src="session-history.js"></script>
 </body>
 </html>
