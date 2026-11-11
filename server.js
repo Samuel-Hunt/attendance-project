@@ -82,7 +82,7 @@ app.get('/students/:id/records', async(req,res) => {
     }
 });
 
-// GEt route for attendance records by linkblue and reference code for a specific session
+// GET route for attendance records by linkblue and reference code for a specific session
 
 //POST route for adding a new student to the database
 app.post('/students', async(req,res) => {
@@ -119,11 +119,10 @@ app.post('/students', async(req,res) => {
     }
 });
 
-// NEED TO ADD VALIDATION FOR SESSION_ID IN ATTENDANCE_SESSIONS TABLE
 app.post('/attendance_sessions', async(req,res) => {
     try {
         // pulling attendance session data from the request body
-        const { course_id } = req.body;
+        const { course_id, session_id } = req.body;
 
         // Validate course_id before saving
         if (typeof course_id !== 'string' || !course_id.trim()) {
@@ -131,10 +130,16 @@ app.post('/attendance_sessions', async(req,res) => {
                 error: "course_id is required and must be a non-empty string" 
             });
         }
+        // Validate session_id before saving
+        if (typeof session_id !== 'string' || !session_id.trim()) {
+            return res.status(400).json({ 
+                error: "session_id is required and must be a non-empty string" 
+            });
+        }
         // execution of the request
         const result = await pool.query(
-            "INSERT INTO attendance_sessions (course_id, expires_at) VALUES ($1, CURRENT_TIMESTAMP + INTERVAL '15 seconds') RETURNING *",
-            [course_id]
+            "INSERT INTO attendance_sessions (course_id, session_id, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '15 seconds') RETURNING *",
+            [course_id, session_id]
         );
         // return query request
         res.json(result.rows[0]);
