@@ -1,7 +1,7 @@
 {
   "name": "attendance-project",
   "version": "1.0.0",
-  "description": "Before we begin this project, we need to understand the fundamentals of web development; namely:",
+  "description": "A web-based attendance verification system built with Node.js, Express, and PostgreSQL.",
   "main": "index.js",
   "scripts": {
   "start": "node server.js",
