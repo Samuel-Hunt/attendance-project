@@ -83,7 +83,38 @@ app.get('/students/:id/records', async(req,res) => {
 });
 
 // GET route for attendance records by linkblue and reference code for a specific session
+app.get('/students/:linkblue_id/session/:reference_code/records', async(req,res) => {
+    try {
+        const { linkblue_id, reference_code } = req.params;
 
+        // Validate input
+        if (!linkblue_id.trim() || !reference_code.trim()) {
+            return res.status(400).json({ 
+                error: "Both linkblue_id and reference_code are required and must be non-empty strings" 
+            });
+        }
+
+        // execution of the request
+        const result = await pool.query(
+            `SELECT ar.*
+             FROM attendance_records ar
+             JOIN students s ON ar.student_id = s.id
+             JOIN attendance_sessions asess ON ar.session_serial_id = asess.session_serial_id
+             WHERE s.linkblue_id = $1 AND asess.reference_code = $2`,
+            [linkblue_id, reference_code]
+        );
+        // Check if a record was found
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "No attendance record found for this student in this session" });
+        }
+        // return query request
+        res.json(result.rows[0]);
+
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
 //POST route for adding a new student to the database
 app.post('/students', async(req,res) => {
     try {
