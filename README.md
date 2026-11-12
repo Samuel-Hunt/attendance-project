@@ -1,4 +1,4 @@
-### README Version 1.4
+### README Version 1.5
 
 # AttendMe — Deployment and Administration Guide
 
@@ -18,7 +18,7 @@ The application consists of three primary components:
 
 ### Deployment Objective
 
-This project documents the deployment and administration of AttendMe on an Ubuntu Server environment.
+This project documents the deployment and administration of AttendMe on an Ubuntu Server environment (running locally via Docker).
 
 The intended deployment uses Docker Compose to manage two services:
 
@@ -66,9 +66,9 @@ The following procedure describes how to obtain, configure, build, run, and veri
 
 **Prerequisites**
 
-The server should have:
+The server or local build environment should have:
 
-- A supported Ubuntu installation.
+- (Only required for server hosting) A supported Ubuntu installation.
 - Docker Engine installed and running.
 - Docker Compose available through the Docker CLI.
 - Git installed.
@@ -180,6 +180,12 @@ From a browser that can reach the Ubuntu server, navigate to:
 
 ```text
 http://<UBUNTU_SERVER_IP>:9000
+```
+
+If running the container locally, use:
+
+```text
+http://localhost:9000
 ```
 
 The application's availability depends on the server's network connectivity and firewall configuration.
