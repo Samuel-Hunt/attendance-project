@@ -39,8 +39,10 @@ if (sessionForm) {
 
         event.preventDefault();
 
+        /*
         const className =
             document.getElementById("className").value.trim();
+        */
 
         const courseNumber =
             document.getElementById("courseNumber").value.trim();
@@ -52,7 +54,7 @@ if (sessionForm) {
             document.getElementById("sessionDate").value;
         const durationMinutes = Number(document.getElementById("sessionDuration").value);
 
-        if (!className || !courseNumber || !sectionNumber || !sessionDate) {
+        if (/* !className || */ !courseNumber || !sectionNumber || !sessionDate) {
             alert("Please complete all required fields.");
             return;
         }
@@ -63,7 +65,7 @@ if (sessionForm) {
             Math.random().toString(36).substring(2, 6).toUpperCase();
 
         currentSession = {
-            className: className,
+            /* className: className, */
             courseNumber: courseNumber,
             sectionNumber: sectionNumber,
             sessionDate: sessionDate,
@@ -137,9 +139,11 @@ if (qrContainer) {
 
 function displaySessionInformation() {
 
+    
+    /*
     document.getElementById("displayClass").textContent =
         currentSession.className;
-
+    */
     document.getElementById("displayCourse").textContent =
         currentSession.courseNumber;
 
@@ -175,10 +179,12 @@ function generateStudentLink() {
         currentSession.sessionId
     );
 
+    /*
     studentURL.searchParams.set(
         "className",
         currentSession.className
     );
+    */
 
     studentURL.searchParams.set(
         "courseNumber",
