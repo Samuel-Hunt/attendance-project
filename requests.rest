@@ -10,7 +10,7 @@ Content-Type: application/json
     "first_name": "Samuel",
     "last_name": "Hunt",
     "UK_ID": "12345678",
-    "linkblue_id": "shun222"
+    "linkblue_id": "shunt222"
 }
 
 ### Create a new attendance session for the capstone class

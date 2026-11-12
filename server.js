@@ -100,7 +100,7 @@ app.get('/students/:linkblue_id/session/:reference_code/records', async(req,res)
              FROM attendance_records ar
              JOIN students s ON ar.student_id = s.id
              JOIN attendance_sessions asess ON ar.session_serial_id = asess.session_serial_id
-             WHERE s.linkblue_id = $1 AND asess.reference_code = $2`,
+             WHERE s.linkblue_id = $1 AND ar.reference_code = $2`,
             [linkblue_id, reference_code]
         );
         // Check if a record was found
