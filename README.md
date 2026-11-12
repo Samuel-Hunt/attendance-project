@@ -1,4 +1,4 @@
-### README Version 1.3
+### README Version 1.5
 
 # AttendMe — Deployment and Administration Guide
 
@@ -6,7 +6,7 @@ This README answers the question:
 
 > If someone cloned this repository onto a fresh Ubuntu server, how would they understand, configure, deploy, operate, and troubleshoot the actual AttendMe application?
 
-## 1. Project Overview
+## 1. Quick Overview
 
 AttendMe is a web-based attendance application designed to facilitate student attendance tracking and verification.
 
@@ -18,7 +18,7 @@ The application consists of three primary components:
 
 ### Deployment Objective
 
-This project documents the deployment and administration of AttendMe on an Ubuntu Server environment.
+This project documents the deployment and administration of AttendMe on an Ubuntu Server environment (running locally via Docker).
 
 The intended deployment uses Docker Compose to manage two services:
 
@@ -32,12 +32,14 @@ The objective is to provide a reproducible deployment that can be configured, st
 The existing backend provides the following functionality:
 
 - Serves the frontend's static HTML, CSS, and JavaScript files.
+- Serves the Professor Portal and Student Portal.
 - Registers students and retrieves student information.
 - Creates attendance sessions with expiration timestamps.
-- Retrieves attendance sessions associated with a course.
-- Records student attendance.
-- Retrieves attendance records associated with a student.
+- Retrieves attendance sessions associated with a course, including the Professor Portal's course session-history feature.
+- Defines routes for submitting and retrieving attendance records.
 - Stores application data in PostgreSQL.
+
+The attendance-record creation route currently has a database-schema mismatch: `reference_code` is required by the database but is not included in the route's INSERT statement. As a result, attendance-record submissions currently fail with a server error until that mismatch is resolved.
 
 The backend exposes these capabilities through HTTP API endpoints, while PostgreSQL maintains the underlying application data.
 
@@ -49,13 +51,267 @@ The current implementation does not yet provide the complete intended attendance
 - Secure device registration and verification are not implemented.
 - Backend authentication and authorization are not implemented.
 - Canvas integration is not implemented.
-- Some frontend functionality is simulated rather than connected to the backend API.
+- Most frontend attendance functionality remains simulated rather than connected to the backend API. The Professor Portal's course session-history feature is an exception: it retrieves saved sessions through the backend API.
+- The LinkBlue/reference-code attendance lookup route is present, but its SQL query references a column that does not exist in the `attendance_sessions` table, so the route currently returns a server error.
 
 This guide documents the application as it currently exists and distinguishes implemented functionality from planned features.
 
-## 2. System Architecture
+## 2. Build and Test
 
-### 2.1 High-Level Architecture
+This section provides the practical steps for obtaining AttendMe, configuring the required environment, building the Docker image, starting the application, and verifying that the deployment works. The detailed explanations of the architecture and configuration are in Section 3.
+
+### 2.1 Build and Run Procedure
+
+The following procedure describes how to obtain, configure, build, run, and verify AttendMe on a fresh Ubuntu server or other host with Docker Engine and the Docker Compose plugin installed.
+
+**Prerequisites**
+
+The server or local build environment should have:
+
+- (Only required for server hosting) A supported Ubuntu installation.
+- Docker Engine installed and running.
+- Docker Compose available through the Docker CLI.
+- Git installed.
+- Access to the private AttendMe repository.
+- Network access to retrieve the required Docker images.
+
+The deployment documented here was tested on Ubuntu 26.04.1 LTS with Docker Engine 29.9.3 and Docker Compose 5.7.0. Other Docker-capable Linux environments should be able to use the same Compose workflow, subject to their Docker installation and network configuration.
+
+**1. Clone the Repository**
+
+Clone the repository onto the Ubuntu server and enter the project directory:
+
+```bash
+git clone <REPOSITORY_SSH_URL>
+cd attendance-project
+```
+
+Repository access must be configured before cloning if the repository is private.
+
+**2: Configure Environment Variables**
+
+Copy the provided environment configuration template:
+
+```bash
+cp .env.example .env
+```
+
+Open the newly created `.env` file:
+
+```bash
+nano .env
+```
+
+Replace the placeholder value for `DB_PASSWORD` with a password of your choice. Save the file before continuing.
+
+The `.env` file contains the local database configuration and credentials required by Docker Compose and the AttendMe application. It must not be committed to Git.
+
+**3. Validate the Compose Configuration**
+
+Before building or starting the services, validate the Compose configuration:
+
+```bash
+docker compose config --quiet
+```
+
+This checks whether Compose can parse and resolve the configuration.
+
+A successful execution produces no output and returns exit status `0`.
+
+This helps identify configuration and interpolation problems before attempting deployment.
+
+**4. Build the Application Image**
+
+Build the custom AttendMe application image:
+
+```bash
+docker compose build app
+```
+
+Compose reads the `build` configuration for the `app` service and executes the repository's Dockerfile.
+
+The resulting image contains Node.js, the application source code, and the installed npm dependencies.
+
+The PostgreSQL image does not need a custom build because Compose uses the official `postgres:16-alpine` image.
+
+**5. Start the Services**
+
+Start both services in detached mode:
+
+```bash
+docker compose up -d
+```
+
+Compose creates the required resources and starts the containers.
+
+During the initial deployment, this includes:
+
+- Pulling the PostgreSQL image if it is not available locally.
+- Creating the default project network.
+- Creating the named PostgreSQL volume.
+- Starting the database container.
+- Initializing PostgreSQL if its data directory is empty.
+- Executing the initialization SQL file.
+- Starting the AttendMe application container.
+
+The `-d` option runs the containers in the background rather than keeping the terminal attached to their output.
+
+**6. Verify Container Status**
+
+Check the status of the services:
+
+```bash
+docker compose ps
+```
+
+Both services should report a running status.
+
+The application should show a port mapping similar to:
+
+```text
+0.0.0.0:9000->9000/tcp
+```
+
+The PostgreSQL service should show port `5432/tcp` without a host port mapping.
+
+**7. Access the Application**
+
+From a browser that can reach the Ubuntu server, navigate to:
+
+```text
+http://<UBUNTU_SERVER_IP>:9000
+```
+
+If running the container locally, use:
+
+```text
+http://localhost:9000
+```
+
+The application's availability depends on the server's network connectivity and firewall configuration.
+
+### 2.2 Deployment Verification and Testing
+
+After deployment, several checks can be performed to confirm that the containers started successfully, PostgreSQL initialized correctly, and the application can communicate with the database.
+
+**Checking Application Logs**
+
+Run:
+
+```bash
+docker compose logs app
+```
+
+The current `server.js` startup message is:
+
+```text
+=== SERVER RESTARTED: NEW ROUTES ACTIVE ===
+```
+
+This confirms that the container executed the npm startup script and launched the Express application. The message is a fixed console message; the server listens on port `9000`.
+
+The application startup sequence can also be seen in the logs:
+
+```text
+> attendance-project@1.0.0 start
+> node server.js
+```
+
+**Checking Database Logs**
+
+Run:
+
+```bash
+docker compose logs db
+```
+
+During initial initialization, the logs should indicate that PostgreSQL:
+
+- Initialized its database cluster.
+- Created the configured database.
+- Executed `/docker-entrypoint-initdb.d/init.sql`.
+- Created the application's tables.
+- Completed initialization.
+- Started the PostgreSQL server and became ready to accept connections.
+
+The initial deployment produced three successful `CREATE TABLE` messages.
+
+**Inspecting Database Tables**
+
+The database can be accessed directly using PostgreSQL's command-line client inside the running database container.
+
+Run:
+
+```bash
+docker compose exec db psql -U postgres -d CS498 -c '\dt'
+```
+
+Command breakdown:
+
+- `docker compose exec db` executes a command inside the running database service's container.
+- `psql` launches the PostgreSQL command-line client.
+- `-U postgres` specifies the database user.
+- `-d CS498` selects the database.
+- `-c '\dt'` executes the command to list database tables and then exits.
+
+The expected result includes:
+
+```text
+ Schema |        Name         | Type  |  Owner
+--------+---------------------+-------+----------
+ public | attendance_records  | table | postgres
+ public | attendance_sessions | table | postgres
+ public | students            | table | postgres
+```
+
+This verifies that the three expected tables exist in the initialized database.
+
+**Testing the Application API**
+
+The application can also be tested using `curl`, which sends HTTP requests directly to the server. The repository includes `requests.rest` for the VS Code REST Client, but some request examples in that file do not match the current route definitions. In particular, the session-creation example omits the required `session_id`, and the attendance-record example uses `session_id` instead of `session_serial_id`. Use the request formats documented in this README or verify the REST Client examples against `server.js` before relying on them. The attendance-record creation route also currently fails because it does not insert the required `reference_code` value.
+
+For example:
+
+```bash
+curl -i http://localhost:9000/students/NOT_A_REAL_ID
+```
+
+This sends an HTTP GET request to the `GET /students/:id` endpoint.
+
+The request uses a deliberately nonexistent student ID.
+
+The expected response is:
+
+```text
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+
+[]
+```
+
+The response demonstrates several things:
+
+1. The request successfully reached the Express application.
+2. Express matched the request to the student lookup route.
+3. The backend extracted the student ID from the URL.
+4. The backend executed its parameterized SQL query through the PostgreSQL connection pool.
+5. PostgreSQL successfully processed the query.
+6. No matching student record was found.
+7. Express returned the empty result array as JSON with HTTP status `200 OK`.
+
+An empty array is expected in this test because the requested student ID does not exist.
+
+This is a successful database communication test, not an application error.
+
+The test verifies the application-to-database communication path in addition to basic HTTP connectivity.
+
+## 3. Implementation Details
+
+This section preserves the technical documentation explaining how AttendMe is structured and implemented. It covers the frontend, backend API, database, Docker configuration, networking, persistent storage, and administration.
+
+### 3.1 System Architecture
+
+#### 3.1.1 High-Level Architecture
 
 AttendMe uses a three-tier architecture consisting of a frontend, backend, and database.
 
@@ -65,7 +321,7 @@ AttendMe uses a three-tier architecture consisting of a frontend, backend, and d
 
 The frontend and backend are hosted by the same Node.js application. When a user visits the application, their browser sends an HTTP request to the Express server, which serves the appropriate HTML, CSS, and JavaScript files. The browser then executes the frontend JavaScript locally.
 
-Although the backend exposes REST API endpoints, the current frontend implementation does not make requests to those endpoints. The frontend's attendance functionality currently operates independently using browser-side JavaScript. The backend API and PostgreSQL database can be tested separately using tools such as the VS Code REST Client.
+The frontend has limited integration with the backend API. The Professor Portal's course session-history form uses `session-history.js` to send a request to `GET /courses/:course_id/sessions` and display saved sessions. The other professor-side session creation and QR-code operations, as well as the student-side attendance workflow, currently operate independently using browser-side JavaScript and do not submit attendance data to the backend. The remaining backend API routes can be tested separately using an HTTP client such as `curl` or the VS Code REST Client. Some examples in the repository's `requests.rest` file are stale and should be checked against the current route definitions.
 
 The backend communicates with PostgreSQL to execute SQL queries and retrieve or modify application data.
 
@@ -78,9 +334,8 @@ flowchart TD
     C[Frontend - HTML, CSS, JavaScript]
     D[Database - PostgreSQL]
 
-    A <-->|HTTP: Static Files| B
+    A <-->|HTTP: Static Files and Session History API| B
     B -->|Serves| C
-    A -.->|Future API Integration| B
     B <-->|SQL Queries / PostgreSQL| D
 ```
 
@@ -88,9 +343,9 @@ The application is deployed using Docker Compose, which manages the backend and 
 
 This architecture was successfully deployed and tested on an Ubuntu virtual machine.
 
-## 2.2 Frontend
+#### 3.1.2 Frontend
 
-### HTML Structure
+##### HTML Structure
 
 HTML (HyperText Markup Language) defines the structure and content of the AttendMe frontend. It provides the elements that the browser interprets and displays to the user.
 
@@ -114,7 +369,7 @@ The HTML documents contain the following major elements:
 - **Body:** Contains the visible content displayed to the user.
 - **Script references:** Load JavaScript files that provide interactive functionality.
 
-##### External and Local Resources
+###### External and Local Resources
 
 The AttendMe frontend uses both externally hosted resources and locally stored files.
 
@@ -141,7 +396,7 @@ Additional external JavaScript libraries provide QR code functionality:
 - The professor portal uses `qrcodejs` to generate QR codes.
 - The student portal uses `html5-qrcode` to access the camera and scan QR codes.
 
-##### HTML and JavaScript Interaction
+###### HTML and JavaScript Interaction
 
 HTML elements can trigger JavaScript functions through event attributes or JavaScript event listeners.
 
@@ -151,7 +406,7 @@ JavaScript then handles the session creation workflow and navigation to the acti
 
 This demonstrates how HTML provides the page structure and navigation while JavaScript implements interactive functionality.
 
-##### Browser Resource Loading
+###### Browser Resource Loading
 
 When a client requests the AttendMe website, the browser receives the HTML document from Express. It then parses the document and requests the referenced CSS and JavaScript resources.
 
@@ -159,7 +414,7 @@ The browser uses these resources to style the page, execute its interactive func
 
 This is an important distinction for troubleshooting AttendMe: if the page loads but looks wrong, we should investigate whether its CSS resources loaded successfully before assuming the HTML or Express server is broken.
 
-### CSS and Styling
+##### CSS and Styling
 
 CSS (Cascading Style Sheets) controls the visual presentation of HTML elements, including colors, fonts, spacing, borders, and layout.
 
@@ -169,7 +424,7 @@ AttendMe uses both Bootstrap and custom CSS.
 
 Custom CSS provides additional styling specific to the AttendMe application.
 
-##### Stylesheet Organization
+###### Stylesheet Organization
 
 The frontend uses separate custom stylesheets for the professor and student portals:
 
@@ -188,7 +443,7 @@ Stylesheets are loaded through HTML `<link>` elements. For example:
 
 The browser requests the referenced stylesheet relative to the HTML document's location.
 
-##### CSS Selectors
+###### CSS Selectors
 
 CSS rules use selectors to identify HTML elements and declarations to define their appearance.
 
@@ -196,7 +451,7 @@ For example, a class selector such as `.prof-home` targets HTML elements that co
 
 A CSS rule can then define the appearance of those elements through declarations such as `background-color`, `font-family`, and `padding`.
 
-##### Responsive Design
+###### Responsive Design
 
 The student portal stylesheet (`style2.css`) includes media queries to adapt the interface to different screen sizes.
 
@@ -212,9 +467,9 @@ For example:
 
 This rule applies when the browser viewport is 600 pixels wide or narrower.
 
-### Professor Portal
+##### Professor Portal
 
-The professor portal allows instructors to create attendance sessions and generate QR codes for students.
+The professor portal allows instructors to create demonstration attendance sessions and generate QR codes for students. The landing page also provides a course session-history feature that retrieves saved sessions from the backend.
 
 It consists of three primary pages:
 
@@ -233,9 +488,11 @@ The professor-side functionality is implemented in `professor.js`, which handles
 - Refreshing the demonstration QR code every 10 seconds.
 - Ending the session, stopping the QR refresh timer, and returning to the professor landing page.
 
+The Professor Portal landing page (`index.html`) also includes a **Course Session History** form. Its `session-history.js` script sends a browser `fetch()` request to `GET /courses/:course_id/sessions` and displays the saved sessions returned by the backend. This is the current frontend's limited use of the API. The optional session filter currently converts the entered value to a number, while the database's `session_id` column is a string; consequently, filtering by a numeric value may not match the returned string session IDs.
+
 The professor portal uses `style1.css` for its custom styling. Bootstrap and Bootstrap Icons are loaded from external CDNs where referenced by the HTML pages.
 
-### Student Portal (`stu_index.html`)
+##### Student Portal (`stu_index.html`)
 
 The student portal provides the interface through which students begin the attendance-verification process.
 
@@ -269,18 +526,19 @@ The attendance-result section provides elements for displaying the outcome of an
 
 These sections establish the intended user interface for the attendance workflow. Their actual behavior depends on the JavaScript implementation and backend integration.
 
-### JavaScript
+##### JavaScript
 
 The frontend uses separate JavaScript files for the professor and student portals:
 
 - `frontend/public/professor.js` handles professor-side session creation and QR code generation.
+- `frontend/public/session-history.js` retrieves saved course sessions from `GET /courses/:course_id/sessions` and displays them on the Professor Portal landing page.
 - `frontend/public/student.js` handles student-side input, device-verification simulation, QR scanning, and demonstration attendance results.
 
 JavaScript accesses HTML elements through the DOM (Document Object Model). The DOM represents the HTML document as objects that JavaScript can inspect and modify.
 
 For example, `document.getElementById()` retrieves an HTML element using its ID, while `document.querySelector()` retrieves an element using a CSS selector.
 
-##### Professor Portal Functionality
+###### Professor Portal Functionality
 
 The professor-side JavaScript currently handles the following operations:
 
@@ -293,9 +551,9 @@ The professor-side JavaScript currently handles the following operations:
 - Refreshes the QR code every 10 seconds, generating a new token and timestamp.
 - Ends the session and clears the active session state.
 
-The professor-side JavaScript does not currently send session creation or session-ending requests to the backend API.
+The professor-side session-creation and session-ending functions do not currently send requests to the backend API. The separate `session-history.js` script does retrieve saved course sessions through the backend's `GET /courses/:course_id/sessions` route.
 
-##### Student ID Entry
+###### Student ID Entry
 
 The student-side JavaScript handles submission of the student ID form.
 
@@ -307,7 +565,7 @@ The student-side JavaScript handles submission of the student ID form.
 - Displays validation errors when the input is invalid.
 - Advances the interface to the device-verification step when the input passes validation.
 
-##### Device Verification Demonstration
+###### Device Verification Demonstration
 
 The current implementation simulates device verification using JavaScript's `setTimeout()` function.
 
@@ -315,7 +573,7 @@ After a 1.5-second delay, the application displays a demonstration verification 
 
 This is not real device verification. The current implementation does not contact the backend or check whether the device is registered.
 
-##### QR Code Scanning
+###### QR Code Scanning
 
 The student-side JavaScript uses the external `html5-qrcode` library to access the device camera and decode QR codes.
 
@@ -323,7 +581,7 @@ The scanner is initialized when the student starts scanning. When a QR code is s
 
 The application then stops the camera and processes the decoded value through its frontend JavaScript.
 
-##### QR Scanning Results and Demonstration Attendance
+###### QR Scanning Results and Demonstration Attendance
 
 The current QR-scanning implementation uses demonstration logic to determine what result to display.
 
@@ -334,27 +592,27 @@ The current QR-scanning implementation uses demonstration logic to determine wha
 
 These results are handled in the browser. A successful scan does not establish that a valid attendance session exists or that an attendance record has been saved in PostgreSQL.
 
-##### Attendance Override Requests
+###### Attendance Override Requests
 
 The student portal allows an attendance override request after repeated unsuccessful scans.
 
 The current implementation stores override requests in the browser's `localStorage`. They are not submitted to a backend endpoint or persisted in the PostgreSQL database.
 
-##### Frontend and Backend Separation
+###### Frontend and Backend Separation
 
 The frontend JavaScript is responsible for collecting input, controlling the interface, and handling browser-side operations. It must not be treated as the authority for student identity, device registration, or attendance verification.
 
 Those security-sensitive operations must be handled and validated by the backend.
 
-##### Future Backend Integration
+###### Future Backend Integration
 
-The current frontend does not make HTTP requests to the Express backend to create attendance sessions or submit student attendance records.
+The frontend currently makes one limited API request: the Professor Portal's session-history form retrieves saved course sessions using `GET /courses/:course_id/sessions`. However, the frontend does not yet send session-creation requests, student check-in requests, or attendance-override requests to the backend.
 
-Consequently, the current demonstration does not authenticate students, verify registered devices, validate attendance sessions against the database, or persist attendance records through the student portal.
+Consequently, the student-facing demonstration does not authenticate students, verify registered devices, validate scanned QR codes against database sessions, or persist attendance records through the student portal. The session information and QR codes generated by `professor.js` remain browser-side demonstration data and are not saved through `POST /attendance_sessions`.
 
-The backend API supports separate database operations for these functions, but the frontend has not yet been connected to those operations.
+The backend defines separate API operations for student registration, session creation, and attendance records, but the corresponding workflows have not yet been integrated into the frontend.
 
-### 2.3 Backend
+#### 3.1.3 Backend
 
 The AttendMe backend is implemented using Node.js and Express. It is responsible for handling HTTP requests, executing application logic, and communicating with the PostgreSQL database.
 
@@ -440,11 +698,11 @@ For example:
 
 The Express server listens on port `9000`, which is also the application port published through Docker Compose.
 
-### API Routes and Request Handling
+##### API Routes and Request Handling
 
 The Express backend defines API routes that determine how incoming HTTP requests are handled. Each route specifies an HTTP method, a URL pattern, and the application logic to execute when a matching request arrives.
 
-The current backend provides endpoints for creating, retrieving, and deleting student and attendance information.
+The current backend provides endpoints for creating, retrieving, and deleting student and attendance information. It also defines a LinkBlue/reference-code lookup route intended to retrieve a student's attendance record for a particular session.
 
 These operations correspond to three of the four common database operations known as CRUD:
 
@@ -455,7 +713,7 @@ These operations correspond to three of the four common database operations know
 
 The current implementation includes POST, GET, and DELETE routes. It does not yet include PUT or PATCH routes for updating existing records.
 
-#### Current API Endpoints
+###### Current API Endpoints
 
 The following table summarizes the routes implemented in `server.js`.
 
@@ -464,16 +722,17 @@ The following table summarizes the routes implemented in `server.js`.
 | `POST` | `/students` | Registers a new student. |
 | `GET` | `/students/:id` | Retrieves a student using their UK ID. |
 | `GET` | `/students/:id/records` | Retrieves attendance records associated with a student. |
+| `GET` | `/students/:linkblue_id/session/:reference_code/records` | Intended to retrieve a student's attendance record using their LinkBlue ID and a reference code; currently fails because the SQL query references a nonexistent column. |
 | `POST` | `/attendance_sessions` | Creates a new attendance session. |
 | `GET` | `/courses/:course_id/sessions` | Retrieves attendance sessions associated with a course. |
-| `POST` | `/attendance_records` | Records a student's attendance in a session. |
+| `POST` | `/attendance_records` | Attempts to record a student's attendance in a session; currently fails because the required `reference_code` is not inserted. |
 | `DELETE` | `/students/:UK_ID` | Deletes a student using their UK ID. |
-| `DELETE` | `/attendance_sessions/:session_id` | Deletes an attendance session. |
-| `DELETE` | `/attendance_sessions/:session_id/students/:UK_ID` | Deletes a specific student's attendance record from a session. |
+| `DELETE` | `/attendance_sessions/:session_serial_id` | Deletes an attendance session using its database-generated numeric ID. |
+| `DELETE` | `/attendance_sessions/:session_serial_id/students/:UK_ID` | Deletes a specific student's attendance record from a session. |
 
 The endpoints use URL parameters and JSON request bodies to identify records and provide the information needed to perform database operations.
 
-#### Create Operations (POST)
+###### Create Operations (POST)
 
 POST requests are used to create new database records.
 
@@ -500,15 +759,16 @@ The SQL operation uses a parameterized query and returns the newly created datab
 
 The `POST /attendance_sessions` endpoint creates a new attendance session.
 
-Its request body contains the course identifier:
+Its request body must contain both the course identifier and a unique session identifier:
 
 ```json
 {
-    "course_id": "CS498"
+    "course_id": "CS498",
+    "session_id": "SES-2026-001"
 }
 ```
 
-The backend validates that `course_id` is a non-empty string before inserting the session into the `attendance_sessions` table.
+The backend validates that both `course_id` and `session_id` are non-empty strings before inserting the session into the `attendance_sessions` table. The `session_id` value is a text identifier supplied by the client; the database separately generates the numeric `session_serial_id` primary key.
 
 The backend also assigns an expiration timestamp by calculating 15 seconds beyond the current database timestamp:
 
@@ -526,7 +786,7 @@ Its request body contains:
 
 ```json
 {
-    "session_id": 2,
+    "session_serial_id": 2,
     "UK_ID": "12345678",
     "device_id": "macbook-air-sam"
 }
@@ -534,15 +794,15 @@ Its request body contains:
 
 The backend performs the following operations:
 
-1. Validates that `session_id` is a number.
+1. Validates that `session_serial_id` is a number.
 2. Checks that `UK_ID` and `device_id` are non-empty strings.
 3. Checks that the specified attendance session exists and has not expired.
-4. Inserts a new record into `attendance_records`, associating the session with the student identified by their UK ID and the supplied device ID.
-5. Returns the newly created attendance record.
+4. Attempts to insert a new record into `attendance_records`, associating the session with the student identified by their UK ID and the supplied device ID.
+5. If the database insert succeeds, the route returns the newly created row. In the current schema, the insert fails because the required `reference_code` value is omitted.
 
-The session expiration check is important because it prevents the backend from accepting an attendance submission for a session that has already expired.
+The session expiration check is important because it prevents the backend from accepting an attendance submission for a session that has already expired. However, the current route does not insert the `reference_code` column, even though `database/init.sql` defines `attendance_records.reference_code` as `NOT NULL` with no default value. As a result, a request that passes validation and the session check fails during the database INSERT and returns HTTP `500`. The route currently has no request-body field for supplying the required reference code.
 
-#### Read Operations (GET)
+###### Read Operations (GET)
 
 GET requests retrieve existing records from the database without creating or modifying them.
 
@@ -598,7 +858,55 @@ The backend uses the supplied UK ID to identify the corresponding student in the
 
 This allows the application to retrieve a student's attendance history without requiring the client to know the student's internal PostgreSQL ID.
 
-#### Delete Operations (DELETE)
+**Retrieving a Student's Attendance Record by LinkBlue ID and Reference Code**
+
+The `GET /students/:linkblue_id/session/:reference_code/records` endpoint is intended to retrieve a particular attendance record using the student's LinkBlue ID and the attendance reference code.
+
+For example:
+
+```http
+GET /students/shun222/session/ATT-ABC123/records
+```
+
+The route extracts `linkblue_id` and `reference_code` from the URL, joins `attendance_records` to `students` and `attendance_sessions`, and is intended to return the matching attendance record as a JSON object. If no record is found, the route returns HTTP `404 Not Found`.
+
+**Current implementation issue:** The SQL query currently filters on `asess.reference_code`, where `asess` is the alias for `attendance_sessions`. However, `database/init.sql` defines `reference_code` on `attendance_records`, not `attendance_sessions`. The query therefore references a nonexistent column and the route returns HTTP `500` rather than performing the intended lookup.
+
+**Troubleshooting performed (resolution pending database-owner review)**
+
+The issue was investigated by checking the actual PostgreSQL table definitions and then running a simplified version of the endpoint's SQL query directly against the database.
+
+First, the following commands were used to inspect the two relevant tables:
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\d attendance_sessions"'
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\d attendance_records"'
+```
+
+The `\d` command is a PostgreSQL `psql` inspection command. It displays a table's columns and other structural information. The output confirmed that `attendance_sessions` does not contain a `reference_code` column, while `attendance_records` does contain that column and defines it as `NOT NULL`.
+
+Next, the following read-only query was run to reproduce the column error:
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT ar.record_id FROM attendance_records ar JOIN attendance_sessions asess ON ar.session_serial_id = asess.session_serial_id WHERE asess.reference_code IS NOT NULL;"'
+```
+
+The query returned:
+
+```text
+ERROR: column asess.reference_code does not exist
+```
+
+In this query, `ar` is an alias for `attendance_records`, and `asess` is an alias for `attendance_sessions`. The `JOIN` connects each attendance record to its session through the matching `session_serial_id` values. The `WHERE` clause then attempts to filter the results using `asess.reference_code`. PostgreSQL reports an error because that column is not present in `attendance_sessions`. The query only reads data; it does not insert, update, or delete anything. The `IS NOT NULL` condition is only there to make PostgreSQL resolve the column name; matching data is not required to demonstrate that the column is missing.
+
+**Possible resolution — requires confirmation:** The correct change depends on where the application is intended to store the reference code:
+
+- If the reference code belongs to an individual attendance record, the query should filter on `ar.reference_code = $2` instead of `asess.reference_code = $2`.
+- If the reference code belongs to the attendance session as a whole, the database schema would need to define that column on `attendance_sessions`, and the existing `asess.reference_code` filter may then be appropriate.
+
+The current schema places `reference_code` on `attendance_records`, but that alone does not establish the intended data model. No code or schema change has been made as part of this troubleshooting. The database owner should verify which table is supposed to own the reference code before a fix is selected, implemented, or committed.
+
+###### Delete Operations (DELETE)
 
 DELETE requests remove existing records from the database.
 
@@ -618,7 +926,7 @@ If no matching student exists, the endpoint returns HTTP status `404 Not Found`.
 
 **Deleting an Attendance Session**
 
-The `DELETE /attendance_sessions/:session_id` endpoint deletes an attendance session using its session ID.
+The `DELETE /attendance_sessions/:session_serial_id` endpoint deletes an attendance session using its database-generated numeric ID.
 
 For example:
 
@@ -634,7 +942,7 @@ The database's foreign-key relationships determine how associated attendance rec
 
 **Deleting a Specific Student Attendance Record**
 
-The `DELETE /attendance_sessions/:session_id/students/:UK_ID` endpoint removes a particular student's attendance record from a specified session.
+The `DELETE /attendance_sessions/:session_serial_id/students/:UK_ID` endpoint removes a particular student's attendance record from a specified session.
 
 For example:
 
@@ -648,7 +956,7 @@ This operation removes the student's attendance record from that particular sess
 
 If no matching attendance record exists, the endpoint returns HTTP status `404 Not Found`.
 
-#### Parameterized SQL Queries
+###### Parameterized SQL Queries
 
 The backend uses parameterized SQL queries when supplying values to database operations.
 
@@ -669,7 +977,7 @@ This is important because it helps prevent SQL injection, a vulnerability in whi
 
 Rather than directly inserting user-provided values into SQL strings, the application supplies them as parameters.
 
-#### Database Query Results
+###### Database Query Results
 
 The `pg` library returns query results through an object containing several properties.
 
@@ -682,17 +990,20 @@ For example, if a course has three attendance sessions, the result might resembl
 ```javascript
 [
     {
-        session_id: 1,
+        session_serial_id: 1,
+        session_id: "SES-2026-001",
         course_id: "CS498",
         expires_at: "2026-11-02T10:00:15"
     },
     {
-        session_id: 2,
+        session_serial_id: 2,
+        session_id: "SES-2026-002",
         course_id: "CS498",
         expires_at: "2026-11-04T10:00:15"
     },
     {
-        session_id: 3,
+        session_serial_id: 3,
+        session_id: "SES-2026-003",
         course_id: "CS498",
         expires_at: "2026-11-06T10:00:15"
     }
@@ -711,7 +1022,7 @@ For INSERT and DELETE operations, the backend also uses SQL's `RETURNING` clause
 
 This allows the application to return the newly created or deleted record to the client without executing a separate SELECT query.
 
-#### HTTP Responses and Error Handling
+###### HTTP Responses and Error Handling
 
 After processing a request, the backend sends an HTTP response to the client.
 
@@ -751,32 +1062,17 @@ If an error occurs, execution enters the `catch` block. The backend logs the err
 
 The current implementation uses a general error message in its HTTP response rather than exposing the underlying database error to the client.
 
-#### Frontend and Backend Integration Status
+###### Frontend and Backend Integration Status
 
-Although the backend provides API endpoints for student registration, attendance session creation, and attendance recording, the current frontend does not yet make HTTP requests to these endpoints.
+The frontend has limited integration with the backend API. The Professor Portal landing page uses `session-history.js` to retrieve saved course sessions through `GET /courses/:course_id/sessions`. However, the professor-side session creation and QR-code generation functions do not submit data to the backend, and the student portal does not submit check-in or attendance-override requests.
 
-The professor portal currently generates demonstration session information and QR codes in the browser. The student portal also handles its demonstration attendance workflow in the browser.
+Consequently, the frontend's demonstration session IDs and QR-code tokens are not currently connected to the database-generated session IDs or backend attendance-validation process. The student-side success message and reference code are demonstration output only; they do not indicate that an attendance record was saved in PostgreSQL.
 
-Consequently, the frontend's demonstration session IDs and QR-code tokens are not currently connected to the database-generated session IDs or backend attendance-validation process.
-
-The backend API and database operations can be tested independently using an HTTP client such as the VS Code REST Client with the repository's `requests.rest` file.
+The backend API and database operations can be tested independently using an HTTP client such as `curl` or the VS Code REST Client. The repository's `requests.rest` file contains some outdated request bodies, so check them against the current route definitions before using them.
 
 Full end-to-end integration between the frontend and backend remains a separate development task.
 
-## 3. Deployment and Infrastructure
-
-This section documents how the AttendMe application is packaged, configured, and deployed on an Ubuntu server using Docker and Docker Compose.
-
-The deployment consists of two primary services:
-
-- **Application service:** Runs the Node.js/Express backend and serves the frontend.
-- **Database service:** Runs PostgreSQL and stores application data.
-
-Docker provides an isolated environment for each service, while Docker Compose manages their configuration, networking, storage, and lifecycle.
-
-The objective is to provide a reproducible deployment that can be established on another Ubuntu server without manually installing Node.js, npm, or PostgreSQL on the host operating system.
-
-### 3.1 Deployment Architecture
+### 3.2 Deployment Architecture
 
 The deployed application uses the following architecture:
 
@@ -820,7 +1116,7 @@ This separation provides a clear division of responsibilities:
 - Docker provides the runtime environments for the application and database.
 - Docker Compose coordinates the services and their shared resources.
 
-### 3.2 Docker Fundamentals
+### 3.3 Docker Fundamentals
 
 Docker is used to package and run the AttendMe application and its database in isolated environments called containers.
 
@@ -984,9 +1280,9 @@ The database's persistent files are stored in a Docker named volume called `post
 
 Consequently, removing and recreating `cs498_postgres` does not automatically delete the existing database contents, provided that the `postgres_data` volume is preserved.
 
-The relationship between containers and persistent storage is explained further in Section 3.8.
+The relationship between containers and persistent storage is explained further in Section 3.9.
 
-### 3.3 Application Dockerfile
+### 3.4 Application Dockerfile
 
 The application Dockerfile defines how the custom AttendMe image is constructed.
 
@@ -1140,7 +1436,7 @@ Consequently, the startup sequence is:
 
 The `CMD` instruction does not execute during the image build. It executes when a container is started.
 
-### 3.4 Docker Build Context and .dockerignore
+### 3.5 Docker Build Context and .dockerignore
 
 When Docker builds an image, it receives a build context containing the files available to the Dockerfile's `COPY` instructions.
 
@@ -1180,7 +1476,7 @@ The `.dockerignore` file is similar in concept to `.gitignore`, but the two file
 
 Both are necessary because ignoring a file in Git does not automatically exclude it from a Docker build.
 
-### 3.5 Environment Variables and .env
+### 3.6 Environment Variables and .env
 
 The application and database require configuration values to communicate with each other.
 
@@ -1351,7 +1647,7 @@ Developers can therefore use the same PostgreSQL username, such as `postgres`, w
 
 The `.env.example` file provides a consistent starting point, while each developer's `.env` file supplies their local configuration and credentials.
 
-### 3.6 Docker Compose Configuration
+### 3.7 Docker Compose Configuration
 
 Docker Compose manages the AttendMe application and database services through the `docker-compose.yml` file located in the repository root.
 
@@ -1525,9 +1821,9 @@ This declares a named Docker volume called `postgres_data`.
 
 The volume is used by the database service to persist PostgreSQL's data independently of the database container's lifecycle.
 
-The distinction between named volumes and bind mounts is explained in Section 3.8.
+The distinction between named volumes and bind mounts is explained in Section 3.9.
 
-### 3.7 Docker Networking and Port Mapping
+### 3.8 Docker Networking and Port Mapping
 
 Docker Compose creates a default network for the project when the services are started.
 
@@ -1646,7 +1942,7 @@ These two Docker configuration mechanisms serve different purposes:
 
 Using `EXPOSE` alone does not make the application accessible from outside the container.
 
-### 3.8 Storage, Volumes, and Database Initialization
+### 3.9 Storage, Volumes, and Database Initialization
 
 Containers have their own filesystem environments. However, data stored only inside a container's writable filesystem is not a reliable way to preserve application data across container removal and recreation.
 
@@ -1841,246 +2137,7 @@ When the deployment is started again, Docker creates a new empty named volume. P
 
 **Important distinction:** The bind mount for `./database/init.sql` is not deleted by `docker compose down -v`. The SQL file remains in the project directory on the Ubuntu host. The command removes the named volume, not the original initialization file.
 
-### 3.9 Deployment Procedure
-
-The following procedure describes how to deploy AttendMe on a fresh Ubuntu server.
-
-**Prerequisites**
-
-The server should have:
-
-- A supported Ubuntu installation.
-- Docker Engine installed and running.
-- Docker Compose available through the Docker CLI.
-- Git installed.
-- Access to the private AttendMe repository.
-- Network access to retrieve the required Docker images.
-
-The deployment documented here was tested on Ubuntu 26.04.1 LTS with Docker Engine 29.9.3 and Docker Compose 5.7.0.
-
-**1. Clone the Repository**
-
-Clone the repository onto the Ubuntu server and enter the project directory:
-
-```bash
-git clone <REPOSITORY_SSH_URL>
-cd attendance-project
-```
-
-Repository access must be configured before cloning if the repository is private.
-
-**2: Configure Environment Variables**
-
-Copy the provided environment configuration template:
-
-```bash
-cp .env.example .env
-```
-
-Open the newly created `.env` file:
-
-```bash
-nano .env
-```
-
-Replace the placeholder value for `DB_PASSWORD` with a password of your choice. Save the file before continuing.
-
-The `.env` file contains the local database configuration and credentials required by Docker Compose and the AttendMe application. It must not be committed to Git.
-
-**3. Validate the Compose Configuration**
-
-Before building or starting the services, validate the Compose configuration:
-
-```bash
-docker compose config --quiet
-```
-
-This checks whether Compose can parse and resolve the configuration.
-
-A successful execution produces no output and returns exit status `0`.
-
-This helps identify configuration and interpolation problems before attempting deployment.
-
-**4. Build the Application Image**
-
-Build the custom AttendMe application image:
-
-```bash
-docker compose build app
-```
-
-Compose reads the `build` configuration for the `app` service and executes the repository's Dockerfile.
-
-The resulting image contains Node.js, the application source code, and the installed npm dependencies.
-
-The PostgreSQL image does not need a custom build because Compose uses the official `postgres:16-alpine` image.
-
-**5. Start the Services**
-
-Start both services in detached mode:
-
-```bash
-docker compose up -d
-```
-
-Compose creates the required resources and starts the containers.
-
-During the initial deployment, this includes:
-
-- Pulling the PostgreSQL image if it is not available locally.
-- Creating the default project network.
-- Creating the named PostgreSQL volume.
-- Starting the database container.
-- Initializing PostgreSQL if its data directory is empty.
-- Executing the initialization SQL file.
-- Starting the AttendMe application container.
-
-The `-d` option runs the containers in the background rather than keeping the terminal attached to their output.
-
-**6. Verify Container Status**
-
-Check the status of the services:
-
-```bash
-docker compose ps
-```
-
-Both services should report a running status.
-
-The application should show a port mapping similar to:
-
-```text
-0.0.0.0:9000->9000/tcp
-```
-
-The PostgreSQL service should show port `5432/tcp` without a host port mapping.
-
-**7. Access the Application**
-
-From a browser that can reach the Ubuntu server, navigate to:
-
-```text
-http://<UBUNTU_SERVER_IP>:9000
-```
-
-The application's availability depends on the server's network connectivity and firewall configuration.
-
-### 3.10 Deployment Verification and Testing
-
-After deployment, several checks can be performed to confirm that the containers started successfully, PostgreSQL initialized correctly, and the application can communicate with the database.
-
-**Checking Application Logs**
-
-Run:
-
-```bash
-docker compose logs app
-```
-
-The application logs should contain:
-
-```text
-Server is running on port 9000
-```
-
-This confirms that the container executed the npm startup script and launched the Express application.
-
-The application startup sequence can also be seen in the logs:
-
-```text
-> attendance-project@1.0.0 start
-> node server.js
-```
-
-**Checking Database Logs**
-
-Run:
-
-```bash
-docker compose logs db
-```
-
-During initial initialization, the logs should indicate that PostgreSQL:
-
-- Initialized its database cluster.
-- Created the configured database.
-- Executed `/docker-entrypoint-initdb.d/init.sql`.
-- Created the application's tables.
-- Completed initialization.
-- Started the PostgreSQL server and became ready to accept connections.
-
-The initial deployment produced three successful `CREATE TABLE` messages.
-
-**Inspecting Database Tables**
-
-The database can be accessed directly using PostgreSQL's command-line client inside the running database container.
-
-Run:
-
-```bash
-docker compose exec db psql -U postgres -d CS498 -c '\dt'
-```
-
-Command breakdown:
-
-- `docker compose exec db` executes a command inside the running database service's container.
-- `psql` launches the PostgreSQL command-line client.
-- `-U postgres` specifies the database user.
-- `-d CS498` selects the database.
-- `-c '\dt'` executes the command to list database tables and then exits.
-
-The expected result includes:
-
-```text
- Schema |        Name         | Type  |  Owner
---------+---------------------+-------+----------
- public | attendance_records  | table | postgres
- public | attendance_sessions | table | postgres
- public | students            | table | postgres
-```
-
-This verifies that the three expected tables exist in the initialized database.
-
-**Testing the Application API**
-
-The application can also be tested using `curl`, which sends HTTP requests directly to the server.
-
-For example:
-
-```bash
-curl -i http://localhost:9000/students/NOT_A_REAL_ID
-```
-
-This sends an HTTP GET request to the `GET /students/:id` endpoint.
-
-The request uses a deliberately nonexistent student ID.
-
-The expected response is:
-
-```text
-HTTP/1.1 200 OK
-Content-Type: application/json; charset=utf-8
-
-[]
-```
-
-The response demonstrates several things:
-
-1. The request successfully reached the Express application.
-2. Express matched the request to the student lookup route.
-3. The backend extracted the student ID from the URL.
-4. The backend executed its parameterized SQL query through the PostgreSQL connection pool.
-5. PostgreSQL successfully processed the query.
-6. No matching student record was found.
-7. Express returned the empty result array as JSON with HTTP status `200 OK`.
-
-An empty array is expected in this test because the requested student ID does not exist.
-
-This is a successful database communication test, not an application error.
-
-The test verifies the application-to-database communication path in addition to basic HTTP connectivity.
-
-### 3.11 Container Administration and Troubleshooting
+### 3.10 Container Administration and Troubleshooting
 
 Docker Compose provides several commands for inspecting and managing the deployed services.
 
