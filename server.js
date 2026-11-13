@@ -184,8 +184,12 @@ app.post('/attendance_sessions', async(req,res) => {
         res.json(result.rows[0]);
         // if an error occurs with the database or query, catch the error
     } catch (err) {
-        console.error(err.message);
-        res.status(500).json({error: "Database connection failed"});
+      console.error("Full error:", err);
+        res.status(500).json({ 
+            error: "Internal Server Error", 
+            details: err.message,
+            code: err.code // Postgres error code (e.g., 23505 for duplicate key)
+        });
     }
 });
 

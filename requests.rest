@@ -7,10 +7,10 @@ POST http://localhost:9000/students
 Content-Type: application/json
 
 {
-    "first_name": "Egr1_First",
-    "last_name": "Egr1_Last",
-    "UK_ID": "123456789",
-    "linkblue_id": "EGr1_Linkblue",
+    "first_name": "Egr8_First",
+    "last_name": "Egr8_Last",
+    "UK_ID": "1234567897",
+    "linkblue_id": "Egr8_Linkblue"
 }
 
 ### Create a new attendance session for the capstone class
@@ -19,16 +19,17 @@ Content-Type: application/json
 
 {
     "course_id": "CS498",
+    "session_id": "ABCDE5",
     "duration": 30
 }
 
-### Submit an attendance check-in (Make sure session 1 exists and hasn't expired! You may need to run this within 15 seconds of the session creation based on your expires_at logic)
+### Submit an attendance check-in
 POST http://localhost:9000/attendance_records
 Content-Type: application/json
 
 {
-    "session_id": 2,
-    "UK_ID": "12345678",
+    "session_id": "ABCDE5",
+    "UK_ID": "1234567890",
     "device_id": "macbook-air-sam"
 }
 
@@ -37,13 +38,13 @@ Content-Type: application/json
 ### -------------------------------------------------
 
 ### Get student profile by UK_ID
-GET http://localhost:9000/students/12345678
+GET http://localhost:9000/students/1234567890
 
 ### Get all attendance sessions for CS498
 GET http://localhost:9000/courses/CS498/sessions
 
 ### Get all check-in records for a specific student by UK_ID
-GET http://localhost:9000/students/12345678/records
+GET http://localhost:9000/students/1234567890/records
 
 
 ### -------------------------------------------------
@@ -51,11 +52,10 @@ GET http://localhost:9000/students/12345678/records
 ### -------------------------------------------------
 
 ### Remove a specific student's check-in from a specific session
-### (Your active record is tied to session 2, not session 1)
-DELETE http://localhost:9000/attendance_sessions/2/students/12345678
+DELETE http://localhost:9000/attendance_sessions/ABCDE5/students/1234567890
 
 ### Delete an entire attendance session (Cascade Test)
-DELETE http://localhost:9000/attendance_sessions/1
+DELETE http://localhost:9000/attendance_sessions/ABCDE5
 
 ### Delete a student (Cascade Test: Automatically deletes remaining records)
-DELETE http://localhost:9000/students/12345678
+DELETE http://localhost:9000/students/1234567890
