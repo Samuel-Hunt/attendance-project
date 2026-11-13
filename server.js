@@ -153,7 +153,8 @@ app.post('/students', async(req,res) => {
 app.post('/attendance_sessions', async(req,res) => {
     try {
         // pulling attendance session data from the request body
-        const { course_id, session_id } = req.body;
+        // Set default duration to 15 seconds if not provided
+        const { course_id, session_id, duration = 15 } = req.body;
 
         // Validate course_id before saving
         if (typeof course_id !== 'string' || !course_id.trim()) {
@@ -167,10 +168,17 @@ app.post('/attendance_sessions', async(req,res) => {
                 error: "session_id is required and must be a non-empty string" 
             });
         }
+        if (typeof duration !== 'number' || duration <= 0) {
+            return res.status(400).json({ 
+                error: "duration must be a positive number" 
+            });
+        }
         // execution of the request
-        const result = await pool.query(
-            "INSERT INTO attendance_sessions (course_id, session_id, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '15 seconds') RETURNING *",
-            [course_id, session_id]
+         const result = await pool.query(
+            `INSERT INTO attendance_sessions (course_id, session_id, expires_at) 
+             VALUES ($1, $2, CURRENT_TIMESTAMP + make_interval(secs => $3)) 
+             RETURNING *`,
+            [course_id, session_id, duration]
         );
         // return query request
         res.json(result.rows[0]);

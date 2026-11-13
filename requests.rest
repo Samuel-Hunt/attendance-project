@@ -7,10 +7,10 @@ POST http://localhost:9000/students
 Content-Type: application/json
 
 {
-    "first_name": "Samuel",
-    "last_name": "Hunt",
-    "UK_ID": "12345678",
-    "linkblue_id": "shunt222"
+    "first_name": "Egr1_First",
+    "last_name": "Egr1_Last",
+    "UK_ID": "123456789",
+    "linkblue_id": "EGr1_Linkblue",
 }
 
 ### Create a new attendance session for the capstone class
@@ -18,7 +18,8 @@ POST http://localhost:9000/attendance_sessions
 Content-Type: application/json
 
 {
-    "course_id": "CS498"
+    "course_id": "CS498",
+    "duration": 30
 }
 
 ### Submit an attendance check-in (Make sure session 1 exists and hasn't expired! You may need to run this within 15 seconds of the session creation based on your expires_at logic)
