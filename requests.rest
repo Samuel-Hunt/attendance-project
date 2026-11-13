@@ -30,7 +30,7 @@ Content-Type: application/json
 {
     "session_id": "ABCDE5",
     "UK_ID": "1234567890",
-    "device_id": "macbook-air-sam"
+    "device_id": "Dell-air-Egr1"
 }
 
 ### -------------------------------------------------
