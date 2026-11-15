@@ -1,18 +1,22 @@
 /*
-    api.js: API program designed to provide frontend communication with the server.
+    api.js: API program designed to provide frontend communication functions with the server.
 
-    Purpose: A file of API functions that can be used by the frontend for any task that requires communication with the server, so that
-    frontend files can call these and have necessary info converted into the HTTP request expected by the Express server.
-    Usage:
+    Usage: Functions provided under the api object, use methods to access the api functions.
+           Ex: const sessions = await api.getCourseSessions("CS498");
     Routes: Defined in /docs/attendance-api.md
     Errors: Failed requests throw an Error with .status and .message
 */
 
 
-// Helper to send one formatted request to the server.
-// method: 'GET' | 'POST' | 'DELETE'
-// body: object to send as JSON (omit for GET and DELETE)
-// Returns the parsed JSON reply, or throws an Error if the server reports a failure.
+/**
+ * Helper to send one request to the server and return the parsed JSON reply.
+ * Internal helper: pages should call api.something(...) instead.
+ * @param {string} method "GET", "POST", or "DELETE".
+ * @param {string} path Path such as "/students/12345678".
+ * @param {object} [body] Data to send as JSON. Omit for GET and DELETE.
+ * @returns {Promise<any>} The parsed reply body.
+ * @throws {Error} With .message, and .status if the server replied with an error.
+ */
 async function sendRequest(method, path, body) {
     const options = { method: method, headers: {} };
 
@@ -44,4 +48,20 @@ async function sendRequest(method, path, body) {
     }
 
     return data;
+}
+
+
+
+const api = {
+    
+    /**
+     * List all sessions for a course, including expired ones.
+     * @param {string} courseId Course such as "CS498", lower case and spaces accepted.
+     * @returns {Promise<Array>} Session objects, empty array if none returned.
+     * @throws {Error} With .message and .status if server replied. 
+     */
+    getCourseSessions: function (courseId) {
+        return sendRequest("GET", "/courses" + encodeURIComponent(courseId) + "/sessions");
+    }
+
 }
