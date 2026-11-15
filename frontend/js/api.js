@@ -51,17 +51,45 @@ async function sendRequest(method, path, body) {
 }
 
 
-
+// API object holding funcs for the frontend.
+/**
+ * One attendance session, as returned by the server.
+ * @typedef {object} Session
+ * @property {number} session_serial_id Number the database assigns; used to delete a session.
+ * @property {string} session_id Text ID chosen by the frontend when the session was created.
+ * @property {string} course_id Course such as "CS498".
+ * @property {string} expires_at Time the session closes, as text (e.g. "2026-11-04T14:00:15.000Z").
+ * @property {string} created_at Time the session was created, as text.
+ */
 const api = {
     
     /**
      * List all sessions for a course, including expired ones.
-     * @param {string} courseId Course such as "CS498", lower case and spaces accepted.
-     * @returns {Promise<Array>} Session objects, empty array if none returned.
+     * @param {string} courseId Course such as "CS498" preferred, lower case and spaces accepted.
+     * @returns {Promise<Session[]>} Array of Session objects, empty array if none returned.
      * @throws {Error} With .message and .status if server replied. 
      */
     getCourseSessions: function (courseId) {
         return sendRequest("GET", "/courses" + encodeURIComponent(courseId) + "/sessions");
-    }
+    },
 
+
+    /**
+     * Open a new attendance session for the course.
+     * @param {string} courseId Course such as "CS498" preferred, lower case and spaces accepted.
+     * @param {string} sessionId Generated ID for the session, must be unique. 
+     * @param {number} [duration] Duration of the session in seconds, must be >0.
+     * @returns {Promise<Session>} Returns the new Session object created???
+     * @throws {Error} With .message and .status if server replied.
+     */
+    createSession: function (courseId, sessionId, duration) {
+        const body = {
+            course_id: courseId,
+            session_id: sessionId
+        };
+        if (duration !== undefined) {
+            body.duration = duration;
+        }
+        return sendRequest("POST", "/attendance_sessions", body);
+    }
 }
