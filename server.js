@@ -97,7 +97,7 @@ app.get('/students/:id/records', async(req,res) => {
 app.get('/records/:reference_code', async(req,res) => {
 
     try {
-
+        // pulling reference code out of URL
         const reference_code = req.params.reference_code.replace(/\s+/g, '').toUpperCase();
 
         
@@ -131,8 +131,10 @@ app.get('/records/:reference_code', async(req,res) => {
 app.get('/sessions/:session_id/records', async(req,res) => {
 
     try {
+        // pulling id out of URL
         const session_id = req.params.session_id.replace(/\s+/g, '');
         
+        // execution of the request
         const result = await pool.query(
             `SELECT 
                 st.first_name,
@@ -148,6 +150,7 @@ app.get('/sessions/:session_id/records', async(req,res) => {
             [session_id]
         );
 
+        //return query request
        res.json(result.rows);
 
 
