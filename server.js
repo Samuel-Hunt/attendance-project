@@ -126,6 +126,37 @@ app.get('/records/:reference_code', async(req,res) => {
         res.status(500).json({error: "Database connection failed"});
     }
 });
+
+//GET route for sessions to view all records for a specific session
+app.get('/sessions/:session_id/records', async(req,res) => {
+
+    try {
+        const session_id = req.params.session_id.replace(/\s+/g, '');
+        
+        const result = await pool.query(
+            `SELECT 
+                st.first_name,
+                st.last_name,
+                st.UK_ID,
+                ar.reference_code,
+                ar.timestamp
+                FROM attendance_records ar
+                JOIN students st ON ar.student_id = st.id
+                JOIN attendance_sessions s ON ar.session_serial_id = s.session_serial_id
+                WHERE s.session_id = $1
+                ORDER BY st.last_name ASC, st.first_name ASC`,
+            [session_id]
+        );
+
+       res.json(result.rows);
+
+
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
+
 //POST route for adding a new student to the database
 app.post('/students', async(req,res) => {
     try {
