@@ -19,16 +19,17 @@ app.get('/students/:id', async(req,res) => {
     // Error handling
     try {
         // pulling id out of URL
-        const student_ID = req.params.id
+        const UK_ID = req.params.id
         // execution of the request
         const result = await pool.query(
             "SELECT * FROM students WHERE UK_ID = $1",
-            [student_ID]
+            [UK_ID]
         );
-
+        if (result.rows.length === 0 ) {
+            return res.status(404).json({ error: "UK_ID cannot be found in the table"})
+        }
         // return query request
-        res.json(result.rows);
-
+        res.json(result.rows[0]);
 
     } catch (err) {
         // if an error occurs with the database or query, catch the error
@@ -65,11 +66,11 @@ app.get('/students/:id/records', async(req,res) => {
     // Error handling
     try {
         // pulling id out of URL
-        const student_ID = req.params.id
+        const UK_ID = req.params.id
         // execution of the request
         const result = await pool.query(
             "SELECT * FROM attendance_records WHERE student_id = (SELECT id FROM students WHERE UK_ID = $1)",
-            [student_ID]
+            [UK_ID]
         );
 
         // return query request
