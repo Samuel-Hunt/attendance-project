@@ -44,11 +44,11 @@ app.get('/courses/:course_id/sessions', async(req,res) => {
     try { 
         // pulling id out of URL
         // Make case-insensitive for course_id, remove spacing
-        const course_ID = req.params.course_id.trim().toUpperCase();
+        const course_id = req.params.course_id.replace(/\s+/g, '').toUpperCase();
         // execution of the request
         const result = await pool.query(
-            "SELECT * FROM attendance_sessions WHERE course_id = $1",
-            [course_ID]
+            "SELECT * FROM attendance_sessions WHERE course_id = $1 ORDER BY created_at DESC",
+            [course_id]
         );
 
         // return query request
