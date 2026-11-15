@@ -19,7 +19,7 @@ app.get('/students/:id', async(req,res) => {
     // Error handling
     try {
         // pulling id out of URL
-        const UK_ID = req.params.id
+        const UK_ID = req.params.id.replace(/\s+/g, '');
         // execution of the request
         const result = await pool.query(
             "SELECT * FROM students WHERE UK_ID = $1",
@@ -66,10 +66,19 @@ app.get('/students/:id/records', async(req,res) => {
     // Error handling
     try {
         // pulling id out of URL
-        const UK_ID = req.params.id
+        const UK_ID = req.params.id.replace(/\s+/g, '');
         // execution of the request
         const result = await pool.query(
-            "SELECT * FROM attendance_records WHERE student_id = (SELECT id FROM students WHERE UK_ID = $1)",
+            `SELECT 
+                s.course_id,
+                ar.reference_code,
+                ar.timestamp,
+                ar.device_id
+            FROM attendance_records ar
+            JOIN students st ON ar.student_id = st.id
+            JOIN attendance_sessions s ON ar.session_serial_id = s.session_serial_id
+            WHERE st.UK_ID = $1
+            ORDER BY ar.timestamp DESC`,
             [UK_ID]
         );
 
