@@ -56,10 +56,10 @@ async function sendRequest(method, path, body) {
  * One attendance session, as returned by the server.
  * @typedef {object} Session
  * @property {number} session_serial_id Number the database assigns; used to delete a session.
- * @property {string} session_id Text ID chosen by the frontend when the session was created.
  * @property {string} course_id Course such as "CS498".
  * @property {string} expires_at Time the session closes, as text (e.g. "2026-11-04T14:00:15.000Z").
  * @property {string} created_at Time the session was created, as text.
+ * @property {string} session_id Text ID chosen by the frontend when the session was created.
  */
 const api = {
     
@@ -70,7 +70,7 @@ const api = {
      * @throws {Error} With .message and .status if server replied. 
      */
     getCourseSessions: function (courseId) {
-        return sendRequest("GET", "/courses" + encodeURIComponent(courseId) + "/sessions");
+        return sendRequest("GET", "/courses/" + encodeURIComponent(courseId) + "/sessions");
     },
 
 
@@ -79,7 +79,7 @@ const api = {
      * @param {string} courseId Course such as "CS498" preferred, lower case and spaces accepted.
      * @param {string} sessionId Generated ID for the session, must be unique. 
      * @param {number} [duration] Duration of the session in seconds, must be >0.
-     * @returns {Promise<Session>} Returns the new Session object created???
+     * @returns {Promise<Session>} Returns the new Session object that was created.
      * @throws {Error} With .message and .status if server replied.
      */
     createSession: function (courseId, sessionId, duration) {
