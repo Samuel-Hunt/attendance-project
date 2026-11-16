@@ -16,7 +16,8 @@ historyForm.addEventListener("submit", async (event) => {
     if (historySubmit.disabled) return;
 
     const courseId = courseIdInput.value.trim();
-    const sessionId = sessionIdInput.value === "" ? null : sessionIdInput.valueAsNumber;
+    const sessionIdText = sessionIdInput.value.trim();
+    const sessionId = sessionIdText === "" ? null : sessionIdText;
     historyResults.hidden = true;
     historyRows.replaceChildren();
 
@@ -32,9 +33,6 @@ historyForm.addEventListener("submit", async (event) => {
     historyStatus.textContent = `Loading sessions for ${courseId}…`;
 
     try {
-        // const response = await fetch(`/courses/${encodeURIComponent(courseId)}/sessions`);
-        // if (!response.ok) throw new Error(`Session lookup failed (${response.status})`);
-        // const courseSessions = await response.json();
         const courseSessions = await api.getCourseSessions(courseId)
         const sessions = sessionId === null
             ? courseSessions
@@ -57,8 +55,6 @@ historyForm.addEventListener("submit", async (event) => {
         } else {
             historyStatus.textContent = `No saved sessions found for ${courseId}.`;
         }
-    // } catch {
-    //     historyStatus.textContent = "Could not load session history. Check the server connection and try again.";
        } catch (e) {
         console.error(e);
         historyStatus.textContent = e.status === undefined
