@@ -142,11 +142,11 @@ app.get('/sessions/:session_id/records', async(req,res) => {
                 st.UK_ID,
                 ar.reference_code,
                 ar.timestamp
-                FROM attendance_records ar
-                JOIN students st ON ar.student_id = st.id
-                JOIN attendance_sessions s ON ar.session_serial_id = s.session_serial_id
-                WHERE s.session_id = $1
-                ORDER BY st.last_name ASC, st.first_name ASC`,
+            FROM attendance_records ar
+            JOIN students st ON ar.student_id = st.id
+            JOIN attendance_sessions s ON ar.session_serial_id = s.session_serial_id
+            WHERE s.session_id = $1
+            ORDER BY st.last_name ASC, st.first_name ASC`,
             [session_id]
         );
 
@@ -154,6 +154,37 @@ app.get('/sessions/:session_id/records', async(req,res) => {
        res.json(result.rows);
 
 
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
+
+//GET route to grab a single session
+app.get('/sessions/:session_id', async(req,res) => {
+
+    try {
+        //pull id out of URL
+        const session_id = req.params.session_id.replace(/\s+/g, '');
+        
+        //execution of the request
+        const result = await pool.query(
+            `SELECT 
+                course_id,
+                created_at,
+                expires_at
+            FROM attendance_sessions
+            WHERE session_id = $1`,
+            [session_id]
+        );
+        //
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "No session was found for this session id" });
+        }
+
+        res.json(result.rows[0]);
+
+        
     } catch (err) {
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
