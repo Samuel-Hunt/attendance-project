@@ -28,10 +28,6 @@ const steps = document.querySelectorAll(".step");
 // Application state
 let demoVerified = false;
 
-// QR testing configuration
-const invalidTestQR =
-    "https://link.brawlstars.com/voucher/77bf3b55-ff33-4eeb-b67d-94fdd061ff82";
-
 let failedScanAttempts = 0;
 
 // Override elements
@@ -204,9 +200,7 @@ scanButton.addEventListener("click", async function() {
 
                 await stopCamera();
 
-                // Current frontend-only behavior:
-                // display decoded link, not attendance success.
-                showDecodedQR(decodedText);
+                await submitScannedQR(decodedText);
             },
 
             function(error) {
@@ -249,73 +243,31 @@ async function stopCamera() {
     }
 }
 
-// Current result: show decoded QR only
-// Preset QR values for testing
-const validQR = "https://link.brawlstars.com/voucher/77bf3b55-ff33-4eeb-b67d-94fdd061ff82";
-
-// Preset session information
-const testSessionId = "SESSION-001";
-
-// Keep the same reference for repeated scans
-// of the same student and session in this demo.
-const demoReferences = new Map();
-
-function showDecodedQR(decodedText) {
-
-    const scannedQR = decodedText.trim();
-
-    // Preset invalid QR for testing
-    if (scannedQR === invalidTestQR) {
-
-        failedScanAttempts++;
-
-        showExpiredQR();
-    
-        if (failedScanAttempts >= 3) {
-
-            // Show override request after 3 failed scans
-            overrideSection.classList.remove("d-none");
-
-            // Automatically fill in the Student ID
-            overrideStudentId.value = studentIdInput.value.trim();
-
-        } else {
-
-            overrideSection.classList.add("d-none");
-
+async function submitScannedQR(decodedText) {
+    const sessionId = new URLSearchParams(window.location.search).get("sessionId");
+    try {
+        if (!/^[A-Z0-9]{6}$/.test(sessionId || "")) {
+            throw new Error("Open the student link shared by your professor.");
         }
-
-        return;
+        const token = decodedText.trim();
+        if (!/^[a-f0-9]{48}$/.test(token)) {
+            throw new Error("Scan the professor's current attendance QR code.");
+        }
+        const response = await fetch(`/attendance_sessions/${sessionId}/checkins`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token, student_id: studentIdInput.value.trim() })
+        });
+        const receipt = await response.json();
+        if (!response.ok) throw new Error(receipt.error || "Attendance could not be saved.");
+        showAttendanceRecorded(receipt);
+    } catch (error) {
+        failedScanAttempts++;
+        showScanError(error.message);
+        overrideSection.classList.toggle("d-none", failedScanAttempts < 3);
+        overrideStudentId.value = studentIdInput.value.trim();
     }
-
-    // Any other QR is considered valid (DEMO ONLY)
-    failedScanAttempts = 0;
-
-    const studentId = studentIdInput.value.trim();
-
-    const referenceCode =
-        "ATT-" +
-        Math.random().toString(36)
-            .substring(2, 8)
-            .toUpperCase();
-
-    qrSection.classList.add("d-none");
-    attendanceResult.classList.remove("d-none");
-
-    resultTitle.textContent = "Attendance Recorded";
-
-    resultMessage.textContent =
-        "Your attendance has been recorded (demo)." +
-        "\nStudent ID: " + studentId +
-        "\nReference Code: " + referenceCode;
-
-    resultMessage.style.whiteSpace = "pre-line";
-
-    successDetails.classList.add("d-none");
-    scanAgainButton.classList.add("d-none");
-    overrideSection.classList.add("d-none");
 }
-
 // Return to scanner without repeating ID entry
 scanAgainButton.addEventListener("click", function() {
 
@@ -329,12 +281,12 @@ scanAgainButton.addEventListener("click", function() {
 
 
 /* =========================================
-   FUTURE BACKEND RESPONSE HANDLING
+   ATTENDANCE RESPONSE HANDLING
 ========================================= */
 
 // Call this only after the backend confirms
 // that attendance was actually recorded.
-function showAttendanceRecorded(code) {
+function showAttendanceRecorded(receipt) {
 
     qrSection.classList.add("d-none");
     attendanceResult.classList.remove("d-none");
@@ -344,23 +296,25 @@ function showAttendanceRecorded(code) {
     resultMessage.textContent =
         "Your attendance has been successfully recorded.";
 
-    referenceCode.textContent = code;
+    referenceCode.textContent = receipt.reference_code;
+    document.getElementById("receiptCourse").textContent = receipt.course_id;
+    document.getElementById("receiptSection").textContent = receipt.section_number;
+    document.getElementById("receiptDate").textContent = receipt.session_date;
+    document.getElementById("receiptSession").textContent = receipt.session_id;
+    overrideSection.classList.add("d-none");
 
     successDetails.classList.remove("d-none");
     scanAgainButton.classList.add("d-none");
 }
 
-// Call this when backend reports QR expiration.
-function showExpiredQR() {
+// Give students a way to retry a rejected scan.
+function showScanError(message) {
 
     qrSection.classList.add("d-none");
     attendanceResult.classList.remove("d-none");
 
-    resultTitle.textContent = "QR Code Expired";
-
-    resultMessage.textContent =
-        "QR scan unsuccessful. " +
-        "Please scan the QR code again.";
+    resultTitle.textContent = "Attendance Not Recorded";
+    resultMessage.textContent = message;
 
     resultMessage.style.whiteSpace = "normal";
 

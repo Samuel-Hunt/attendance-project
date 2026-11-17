@@ -35,7 +35,7 @@ if (sessionForm) {
 
     dateInput.value = year + "-" + month + "-" + day;
 
-    sessionForm.addEventListener("submit", function(event) {
+    sessionForm.addEventListener("submit", async function(event) {
 
         event.preventDefault();
 
@@ -44,8 +44,8 @@ if (sessionForm) {
             document.getElementById("className").value.trim();
         */
 
-        const courseNumber =
-            document.getElementById("courseNumber").value.trim();
+        const courseId =
+            document.getElementById("courseId").value.trim();
 
         const sectionNumber =
             document.getElementById("sectionNumber").value.trim();
@@ -54,7 +54,7 @@ if (sessionForm) {
             document.getElementById("sessionDate").value;
         const durationMinutes = Number(document.getElementById("sessionDuration").value);
 
-        if (/* !className || */ !courseNumber || !sectionNumber || !sessionDate) {
+        if (/* !className || */ !courseId || !sectionNumber || !sessionDate) {
             alert("Please complete all required fields.");
             return;
         }
@@ -64,14 +64,34 @@ if (sessionForm) {
             "SES-" + Date.now() + "-" +
             Math.random().toString(36).substring(2, 6).toUpperCase();
 
+
+        // Send session info to server.
+        const submitButton = sessionForm.querySelector("button[type=submit]");
+        submitButton.disabled = true;
+
+        let createdSession;
+        try {
+            createdSession = await api.createSession(courseId, sessionId, durationMinutes * 60);
+        } catch (e) {
+            console.error(e);
+            alert(
+                e.status === undefined
+                ? "Can't reach the server. Please try again."
+                : "The server could not create and store the attendance session. Please try again."
+            );
+            submitButton.disabled = false;
+            return;
+        }
+
+
         currentSession = {
             /* className: className, */
-            courseNumber: courseNumber,
+            courseNumber: createdSession.course_id,
             sectionNumber: sectionNumber,
             sessionDate: sessionDate,
             durationMinutes: durationMinutes,
-            expiresAt: Date.now() + durationMinutes * 60_000,
-            sessionId: sessionId,
+            expiresAt: Date.parse(createdSession.expires_at),
+            sessionId: createdSession.session_id,
             active: true
         };
 

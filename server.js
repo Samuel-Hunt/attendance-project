@@ -3,6 +3,7 @@
 const express = require('express');
 const path = require('path');
 const pool = require('./db');
+const crypto = require('crypto');
 
 // intialise app
 const app = express();
@@ -18,16 +19,17 @@ app.get('/students/:id', async(req,res) => {
     // Error handling
     try {
         // pulling id out of URL
-        const student_ID = req.params.id
+        const UK_ID = req.params.id.replace(/\s+/g, '');
         // execution of the request
         const result = await pool.query(
             "SELECT * FROM students WHERE UK_ID = $1",
-            [student_ID]
+            [UK_ID]
         );
-
+        if (result.rows.length === 0 ) {
+            return res.status(404).json({ error: "UK_ID cannot be found in the table"})
+        }
         // return query request
-        res.json(result.rows);
-
+        res.json(result.rows[0]);
 
     } catch (err) {
         // if an error occurs with the database or query, catch the error
@@ -42,11 +44,11 @@ app.get('/courses/:course_id/sessions', async(req,res) => {
     try { 
         // pulling id out of URL
         // Make case-insensitive for course_id, remove spacing
-        const course_ID = req.params.course_id.trim().toUpperCase();
+        const course_id = req.params.course_id.replace(/\s+/g, '').toUpperCase();
         // execution of the request
         const result = await pool.query(
-            "SELECT * FROM attendance_sessions WHERE course_id = $1",
-            [course_ID]
+            "SELECT * FROM attendance_sessions WHERE course_id = $1 ORDER BY created_at DESC",
+            [course_id]
         );
 
         // return query request
@@ -64,11 +66,20 @@ app.get('/students/:id/records', async(req,res) => {
     // Error handling
     try {
         // pulling id out of URL
-        const student_ID = req.params.id
+        const UK_ID = req.params.id.replace(/\s+/g, '');
         // execution of the request
         const result = await pool.query(
-            "SELECT * FROM attendance_records WHERE student_id = (SELECT id FROM students WHERE UK_ID = $1)",
-            [student_ID]
+            `SELECT 
+                s.course_id,
+                ar.reference_code,
+                ar.timestamp,
+                ar.device_id
+            FROM attendance_records ar
+            JOIN students st ON ar.student_id = st.id
+            JOIN attendance_sessions s ON ar.session_serial_id = s.session_serial_id
+            WHERE st.UK_ID = $1
+            ORDER BY ar.timestamp DESC`,
+            [UK_ID]
         );
 
         // return query request
@@ -83,29 +94,29 @@ app.get('/students/:id/records', async(req,res) => {
 });
 
 // GET route for attendance records by linkblue and reference code for a specific session
-app.get('/students/:linkblue_id/session/:reference_code/records', async(req,res) => {
+app.get('/records/:reference_code', async(req,res) => {
+
     try {
-        const { linkblue_id, reference_code } = req.params;
+        // pulling reference code out of URL
+        const reference_code = req.params.reference_code.replace(/\s+/g, '').toUpperCase();
 
-        // Validate input
-        if (!linkblue_id.trim() || !reference_code.trim()) {
-            return res.status(400).json({ 
-                error: "Both linkblue_id and reference_code are required and must be non-empty strings" 
-            });
-        }
-
+        
         // execution of the request
         const result = await pool.query(
-            `SELECT ar.*
-             FROM attendance_records ar
-             JOIN students s ON ar.student_id = s.id
-             JOIN attendance_sessions asess ON ar.session_serial_id = asess.session_serial_id
-             WHERE s.linkblue_id = $1 AND asess.reference_code = $2`,
-            [linkblue_id, reference_code]
+            `SELECT
+                ar.reference_code,
+                ar.timestamp,
+                s.course_id,
+                s.created_at,
+                s.expires_at
+            FROM attendance_records ar
+            JOIN attendance_sessions s ON ar.session_serial_id = s.session_serial_id
+            WHERE ar.reference_code = $1`,
+            [reference_code]
         );
         // Check if a record was found
         if (result.rows.length === 0) {
-            return res.status(404).json({ error: "No attendance record found for this student in this session" });
+            return res.status(404).json({ error: "No attendance record found for this reference code" });
         }
         // return query request
         res.json(result.rows[0]);
@@ -115,11 +126,76 @@ app.get('/students/:linkblue_id/session/:reference_code/records', async(req,res)
         res.status(500).json({error: "Database connection failed"});
     }
 });
-//POST route for adding a new student to the database
-app.post('/students', async(req,res) => {
+
+//GET route for sessions to view all records for a specific session
+app.get('/sessions/:session_id/records', async(req,res) => {
+
     try {
-        // pulling student data from the request body
-        const { UK_ID, first_name, last_name, linkblue_id } = req.body;
+        // pulling id out of URL
+        const session_id = req.params.session_id.replace(/\s+/g, '');
+        
+        // execution of the request
+        const result = await pool.query(
+            `SELECT 
+                st.first_name,
+                st.last_name,
+                st.UK_ID,
+                ar.reference_code,
+                ar.timestamp
+            FROM attendance_records ar
+            JOIN students st ON ar.student_id = st.id
+            JOIN attendance_sessions s ON ar.session_serial_id = s.session_serial_id
+            WHERE s.session_id = $1
+            ORDER BY st.last_name ASC, st.first_name ASC`,
+            [session_id]
+        );
+
+        //return query request
+       res.json(result.rows);
+
+
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
+
+//GET route to grab a single session
+app.get('/sessions/:session_id', async(req,res) => {
+
+    try {
+        //pull id out of URL
+        const session_id = req.params.session_id.replace(/\s+/g, '');
+        
+        //execution of the request
+        const result = await pool.query(
+            `SELECT 
+                course_id,
+                created_at,
+                expires_at
+            FROM attendance_sessions
+            WHERE session_id = $1`,
+            [session_id]
+        );
+        //
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "No session was found for this session id" });
+        }
+
+        res.json(result.rows[0]);
+
+        
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
+
+//POST route for adding a new student to the database
+app.post('/students', async (req, res) => {
+    try {
+        // Pulling student data from the request body
+        const { UK_ID, first_name, last_name, linkblue_id } = req.body || {};
 
         // Validate student information before saving
         if (
@@ -136,24 +212,36 @@ app.post('/students', async(req,res) => {
                 error: "All student fields are required and must be non-empty strings"
             });
         }
-        // execution of the request
+
+        // Sanitize values after verification
+        const cleanUKID = UK_ID.replace(/\s+/g, '');
+        const cleanLinkblueid = linkblue_id.replace(/\s+/g, '').toUpperCase();
+        const cleanFirstName = first_name.trim();
+        const cleanLastName = last_name.trim();
+
+        // Execution of the request
         const result = await pool.query(
             "INSERT INTO students (first_name, last_name, UK_ID, linkblue_id) VALUES ($1, $2, $3, $4) RETURNING *",
-            [first_name, last_name, UK_ID, linkblue_id]
+            [cleanFirstName, cleanLastName, cleanUKID, cleanLinkblueid]
         );
-        // return query request
-        res.json(result.rows[0]);
-        // if an error occurs with the database or query, catch the error
+
+        // Return created resource
+        res.status(201).json(result.rows[0]);
+
     } catch (err) {
+        if (err.code === '23505') {
+            return res.status(409).json({ error: "A student with this UK_ID or linkblue_id already exists" });
+        }
         console.error(err.message);
-        res.status(500).json({error: "Database connection failed"});
+        res.status(500).json({ error: "Database connection failed" });
     }
 });
 
 app.post('/attendance_sessions', async(req,res) => {
     try {
         // pulling attendance session data from the request body
-        const { course_id, session_id } = req.body;
+        // Set default duration to 15 seconds if not provided
+        const { course_id, session_id, duration = 15 } = req.body;
 
         // Validate course_id before saving
         if (typeof course_id !== 'string' || !course_id.trim()) {
@@ -167,65 +255,112 @@ app.post('/attendance_sessions', async(req,res) => {
                 error: "session_id is required and must be a non-empty string" 
             });
         }
+        if (typeof duration !== 'number' || duration <= 0) {
+            return res.status(400).json({ 
+                error: "duration must be a positive number" 
+            });
+        }
         // execution of the request
-        const result = await pool.query(
-            "INSERT INTO attendance_sessions (course_id, session_id, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '15 seconds') RETURNING *",
-            [course_id, session_id]
+         const result = await pool.query(
+            `INSERT INTO attendance_sessions (course_id, session_id, expires_at) 
+             VALUES ($1, $2, CURRENT_TIMESTAMP + make_interval(secs => $3)) 
+             RETURNING *`,
+            [course_id, session_id, duration]
         );
         // return query request
         res.json(result.rows[0]);
         // if an error occurs with the database or query, catch the error
     } catch (err) {
-        console.error(err.message);
-        res.status(500).json({error: "Database connection failed"});
+      console.error("Full error:", err);
+        res.status(500).json({ 
+            error: "Internal Server Error", 
+            details: err.message,
+            code: err.code // Postgres error code (e.g., 23505 for duplicate key)
+        });
     }
 });
-
-app.post('/attendance_records', async(req,res) => {
+// POST route for adding a new attendance record.
+app.post('/attendance_records', async (req, res) => {
     try {
-        // pulling attendance record data from the request body
-        const { session_serial_id, UK_ID, device_id } = req.body;
-        // Validate check-in data before saving
-        if (
-            typeof session_serial_id !== 'number' || 
+        // Pull check-in data from the request body
+        // Supports checking in with either session_serial_id (number) OR session_id
+        const {session_serial_id, session_id, UK_ID, device_id } = req.body;
+
+        if ( 
             typeof UK_ID !== 'string' || !UK_ID.trim() ||
             typeof device_id !== 'string' || !device_id.trim()
         ) {
-            return res.status(400).json({ 
-                error: "Invalid check-in data provided. session_serial_id must be a number, and UK_ID/device_id must be strings." 
+            return res.status(400).json({
+                error: "UK_ID and device_id are required and must be non-empty strings"
             });
         }
-        // Check that the attendance session exists and has not expired
-        const sessionCheck = await pool.query(
-          "SELECT session_serial_id FROM attendance_sessions WHERE session_serial_id = $1 AND expires_at > CURRENT_TIMESTAMP",
-          [session_serial_id]
-        );
+        // Validate that either session_serial_id (number) or session_id (string) was provided
+        const hasSerialId = typeof session_serial_id === 'number' && Number.isInteger(session_serial_id);
+        const hasSessionCode = typeof session_id === 'string' && session_id.trim().length > 0;
         
+        if (!hasSerialId && !hasSessionCode) {
+            return res.status(400).json({
+                error: "Provide either a numeric session_serial_id or a string session_id."
+            });
+        }
+
+        // Verify that the attendance session exists and has not expired
+        const sessionQuery = hasSerialId
+            ? "SELECT session_serial_id FROM attendance_sessions WHERE session_serial_id = $1 AND expires_at > CURRENT_TIMESTAMP"
+            : "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1 AND expires_at > CURRENT_TIMESTAMP";
+
+        const sessionParam = hasSerialId ? session_serial_id : session_id.trim();
+        const sessionCheck = await pool.query(sessionQuery, [sessionParam]);
+
         if (sessionCheck.rows.length === 0) {
-          return res.status(400).json({
-            error: "Attendance session does not exist or has expired"
-          });
-    }
-        // execution of the request
-        const result = await pool.query(
-            "INSERT INTO attendance_records (session_serial_id, student_id, device_id) VALUES ($1, (SELECT id FROM students WHERE UK_ID = $2), $3) RETURNING *",
-            [session_serial_id, UK_ID, device_id]
+            return res.status(400).json({
+                error: "Attendance session does not exist or has expired."
+            });
+        }
+
+        const resolvedSessionSerialId = sessionCheck.rows[0].session_serial_id;
+
+        // Look up the student's internal id using their UK_ID
+        const studentCheck = await pool.query(
+            "SELECT id FROM students WHERE UK_ID = $1",
+            [UK_ID.trim()]
         );
-        // return query request
-        res.json(result.rows[0]);
-        // if an error occurs with the database or query, catch the error
+
+        if (studentCheck.rows.length === 0) {
+            return res.status(404).json({
+                error: "Student not found with the provided UK_ID."
+            });
+        }
+
+        const studentId = studentCheck.rows[0].id;
+
+        // 4. Always generate an 8-character uppercase hex reference code on the server (e.g., "4A9F2C1B")
+        const reference_code = crypto.randomBytes(4).toString('hex').toUpperCase();
+
+        // 5. Insert the attendance record into the database
+        const result = await pool.query(
+            `INSERT INTO attendance_records (session_serial_id, student_id, reference_code, device_id) 
+             VALUES ($1, $2, $3, $4) 
+             RETURNING *`,
+            [resolvedSessionSerialId, studentId, reference_code, device_id.trim()]
+        );
+
+        // Return 201 Created with the newly generated attendance record (including reference_code)
+        return res.status(201).json(result.rows[0]);
     } catch (err) {
-    console.error(err.message);
+        console.error(err.message);
 
-    if (err.code === '23505') {
-        return res.status(409).json({
-            error: "Student has already checked in for this session"
+        // Handle PostgreSQL UNIQUE constraint violation (student already checked in for this session)
+        if (err.code === '23505') {
+            return res.status(409).json({
+                error: "Student has already checked in for this session."
+            });
+        }
+
+        return res.status(500).json({
+            error: "Database connection failed",
+            details: err.message
         });
-    }
-
-    res.status(500).json({
-        error: "Database connection failed"
-    });
     }
 });
 
@@ -301,5 +436,5 @@ app.delete('/attendance_sessions/:session_serial_id/students/:UK_ID', async(req,
 });
 // Start the server and listen on port 9000
 app.listen(9000, () => {
-    console.log("=== SERVER RESTARTED: NEW ROUTES ACTIVE ===");
+    console.log("=== SERVER RUNNING ON PORT 9000 ===");
 });
