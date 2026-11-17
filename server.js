@@ -2,6 +2,7 @@
 // import connection pool, path, express
 const express = require('express');
 const path = require('path');
+const { randomUUID } = require('crypto');
 const pool = require('./db');
 
 // intialise app
@@ -128,10 +129,12 @@ app.post('/attendance_sessions', async(req,res) => {
             });
         }
         // execution of the request
-        const result = await pool.query(
-            "INSERT INTO attendance_sessions (course_id, expires_at) VALUES ($1, CURRENT_TIMESTAMP + INTERVAL '15 seconds') RETURNING *",
-            [course_id]
-        );
+       const session_id = randomUUID();
+
+       const result = await pool.query(
+            "INSERT INTO attendance_sessions (course_id, session_id, expires_at) VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '15 seconds') RETURNING *",
+            [course_id, session_id]
+       );
         // return query request
         res.json(result.rows[0]);
         // if an error occurs with the database or query, catch the error
