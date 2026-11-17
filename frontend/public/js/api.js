@@ -78,7 +78,7 @@ const api = {
      * Open a new attendance session for the course.
      * @param {string} courseId Course such as "CS498" preferred, lower case and spaces accepted.
      * @param {string} sessionId Generated ID for the session, must be unique. 
-     * @param {number} [duration] Duration of the session in seconds, must be >0.
+     * @param {number} [durationSeconds] Duration of the session in seconds, must be >0.
      * @returns {Promise<Session>} Returns the new Session object that was created.
      * @throws {Error} With .message and .status if server replied.
      */
@@ -88,7 +88,7 @@ const api = {
             session_id: sessionId
         };
         if (durationSeconds !== undefined) {
-            body.durationSeconds = durationSeconds;
+            body.duration = durationSeconds;
         }
         return sendRequest("POST", "/attendance_sessions", body);
     }
