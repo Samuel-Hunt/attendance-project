@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS attendance_sessions (
    course_id VARCHAR(20) NOT NULL,
    expires_at TIMESTAMP NOT NULL,
    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-   session_id VARCHAR(20) UNIQUE NOT NULL
+   session_id VARCHAR(30) UNIQUE NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS attendance_records (

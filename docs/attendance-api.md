@@ -51,7 +51,7 @@ try {
 | Function                                         | Returns                                              | Notes                                                                                           |
 |--------------------------------------------------|------------------------------------------------------|-------------------------------------------------------------------------------------------------|
 | `api.getCourseSessions(courseId)`                | Array of session objects, newest first; `[]` if none | Case and spaces in `courseId` are ignored by the server                                         |
-| `api.createSession(courseId, sessionId, duration)` | The new session object                      | `duration` is optional (server default 15). The server currently saves `courseId` and `sessionId` exactly as sent, so pass `courseId` in uppercase with no spaces |
+| `api.createSession(courseId, sessionId, durationSeconds)` | The new session object                      | `duration` is optional (server default 15). The server currently saves `courseId` and `sessionId` exactly as sent, so pass `courseId` in uppercase with no spaces |
 
 Session objects have the fields shown under `GET /courses/:course_id/sessions` below. Field names are the server's (snake_case) and are returned untouched. Times are text: use `new Date(session.expires_at)` to compare or format.
 

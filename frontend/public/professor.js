@@ -44,8 +44,8 @@ if (sessionForm) {
             document.getElementById("className").value.trim();
         */
 
-        const courseNumber =
-            document.getElementById("courseNumber").value.trim();
+        const courseId =
+            document.getElementById("courseId").value.trim();
 
         const sectionNumber =
             document.getElementById("sectionNumber").value.trim();
@@ -54,7 +54,7 @@ if (sessionForm) {
             document.getElementById("sessionDate").value;
         const durationMinutes = Number(document.getElementById("sessionDuration").value);
 
-        if (/* !className || */ !courseNumber || !sectionNumber || !sessionDate) {
+        if (/* !className || */ !courseId || !sectionNumber || !sessionDate) {
             alert("Please complete all required fields.");
             return;
         }
@@ -66,7 +66,7 @@ if (sessionForm) {
 
         currentSession = {
             /* className: className, */
-            courseNumber: courseNumber,
+            courseNumber: courseId,
             sectionNumber: sectionNumber,
             sessionDate: sessionDate,
             durationMinutes: durationMinutes,

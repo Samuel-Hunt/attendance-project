@@ -82,13 +82,13 @@ const api = {
      * @returns {Promise<Session>} Returns the new Session object that was created.
      * @throws {Error} With .message and .status if server replied.
      */
-    createSession: function (courseId, sessionId, duration) {
+    createSession: function (courseId, sessionId, durationSeconds) {
         const body = {
             course_id: courseId,
             session_id: sessionId
         };
-        if (duration !== undefined) {
-            body.duration = duration;
+        if (durationSeconds !== undefined) {
+            body.durationSeconds = durationSeconds;
         }
         return sendRequest("POST", "/attendance_sessions", body);
     }
