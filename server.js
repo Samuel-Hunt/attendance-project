@@ -195,7 +195,7 @@ app.get('/sessions/:session_id', async(req,res) => {
 app.post('/students', async (req, res) => {
     try {
         // pulling student data from the request body
-        const { UK_ID, first_name, last_name, linkblue_id } = req.body;
+        const { UK_ID, first_name, last_name, linkblue_id } = req.body || {};
 
         // Validate student information before saving
         if (
@@ -212,15 +212,25 @@ app.post('/students', async (req, res) => {
                 error: "All student fields are required and must be non-empty strings"
             });
         }
+
+        // Sanitizes the values after verification
+        const cleanUKID = UK_ID.replace(/\s+/g, '');
+        const cleanLinkblueid = linkblue_id.replace(/\s+/g, '').toUpperCase();
+        const cleanFirstName = first_name.trim();
+        const cleanLastName = last_name.trim();
+
         // execution of the request
         const result = await pool.query(
             "INSERT INTO students (first_name, last_name, UK_ID, linkblue_id) VALUES ($1, $2, $3, $4) RETURNING *",
             [cleanFirstName, cleanLastName, cleanUKID, cleanLinkblueid]
         );
         // return query request
-        res.json(result.rows[0]);
+        res.status(201).json(result.rows[0]);
         // if an error occurs with the database or query, catch the error
     } catch (err) {
+        if (err.code === '23505') {
+            return res.status(409).json({ error: "A student with this UK_ID or linkblue_id already exists" });
+        }
         console.error(err.message);
         res.status(500).json({ error: "Database connection failed" });
     }
@@ -230,7 +240,7 @@ app.post('/attendance_sessions', async(req,res) => {
     try {
         // pulling attendance session data from the request body
         // Set default duration to 15 seconds if not provided
-        const { course_id, session_id, duration = 15 } = req.body;
+        const { course_id, duration = 15 } = req.body || {};
 
         // Validate course_id before saving
         if (typeof course_id !== 'string' || !course_id.trim()) {
@@ -238,34 +248,33 @@ app.post('/attendance_sessions', async(req,res) => {
                 error: "course_id is required and must be a non-empty string" 
             });
         }
-        // Validate session_id before saving
-        if (typeof session_id !== 'string' || !session_id.trim()) {
-            return res.status(400).json({ 
-                error: "session_id is required and must be a non-empty string" 
-            });
-        }
-        if (typeof duration !== 'number' || duration <= 0) {
+
+        // Validate duration is a finite positive number
+        if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0) {
             return res.status(400).json({ 
                 error: "duration must be a positive number" 
             });
         }
+
+        // Sanitize course_id and generate a unique UUID for session_id
+        const cleanCourseId = course_id.replace(/\s+/g, '').toUpperCase();
+        const session_id = crypto.randomUUID();
         // execution of the request
          const result = await pool.query(
             `INSERT INTO attendance_sessions (course_id, session_id, expires_at) 
              VALUES ($1, $2, CURRENT_TIMESTAMP + make_interval(secs => $3)) 
              RETURNING *`,
-            [course_id, session_id, duration]
+            [cleanCourseId, session_id, duration]
         );
         // return query request
-        res.json(result.rows[0]);
+        res.status(201).json(result.rows[0]);
         // if an error occurs with the database or query, catch the error
     } catch (err) {
-      console.error("Full error:", err);
-        res.status(500).json({ 
-            error: "Internal Server Error", 
-            details: err.message,
-            code: err.code // Postgres error code (e.g., 23505 for duplicate key)
-        });
+        if (err.code === '23505') {
+            return res.status(409).json({ error: "A session with this session_id already exists" });
+        }
+        console.error(err.message);
+        res.status(500).json({ error: "Database connection failed" });
     }
 });
 // POST route for adding a new attendance record.
