@@ -184,7 +184,7 @@ app.get('/sessions/:session_id', async(req,res) => {
 
         res.json(result.rows[0]);
 
-        
+
     } catch (err) {
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
@@ -195,7 +195,7 @@ app.get('/sessions/:session_id', async(req,res) => {
 app.post('/students', async(req,res) => {
     try {
         // pulling student data from the request body
-        const { UK_ID, first_name, last_name, linkblue_id } = req.body;
+        const { UK_ID, first_name, last_name, linkblue_id } = req.body || {};
 
         // Validate student information before saving
         if (
@@ -212,15 +212,25 @@ app.post('/students', async(req,res) => {
                 error: "All student fields are required and must be non-empty strings"
             });
         }
+        //sanitises the values after verification
+        const cleanUKID = UK_ID.replace(/\s+/g, '');
+        const cleanLinkblueid = linkblue_id.replace(/\s+/g, '').toUpperCase();
+        const cleanFirstName = first_name.trim();
+        const cleanLastName = last_name.trim();
+
+
         // execution of the request
         const result = await pool.query(
             "INSERT INTO students (first_name, last_name, UK_ID, linkblue_id) VALUES ($1, $2, $3, $4) RETURNING *",
-            [first_name, last_name, UK_ID, linkblue_id]
+            [cleanFirstName, cleanLastName, cleanUKID, cleanLinkblueid]
         );
         // return query request
-        res.json(result.rows[0]);
+        res.status(201).json(result.rows[0]);
         // if an error occurs with the database or query, catch the error
     } catch (err) {
+        if (err.code === '23505') {
+            return res.status(409).json({ error: "A student with this UK_ID or linkblue_id already exists" })
+        }
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
     }
