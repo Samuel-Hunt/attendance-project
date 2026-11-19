@@ -6,16 +6,6 @@
             "server": "localhost",
             "port": 5432,
             "driver": "PostgreSQL",
-            "name": "Test_CS498",
-            "username": "postgres",
-            "database": "test_cs498"
-        },
-        {
-            "ssh": "Disabled",
-            "previewLimit": 50,
-            "server": "localhost",
-            "port": 5432,
-            "driver": "PostgreSQL",
             "name": "CS498",
             "username": "postgres",
             "database": "CS498"

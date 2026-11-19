@@ -367,7 +367,7 @@ app.post('/attendance_records', async (req, res) => {
 // DELETE route for removing a student by UK_ID
 app.delete('/students/:UK_ID', async(req,res) => {
     try {
-        const UK_ID = req.params.UK_ID;
+        const UK_ID = req.params.UK_ID.replace(/\s+/g, '');
         // execution of the request
         const result = await pool.query(
             "DELETE FROM students WHERE UK_ID = $1 RETURNING *",
@@ -386,13 +386,13 @@ app.delete('/students/:UK_ID', async(req,res) => {
 });
 
 // DELETE route for removing an attendance session
-app.delete('/attendance_sessions/:session_serial_id', async(req, res) => {
+app.delete('/attendance_sessions/:session_id', async(req, res) => {
     try {
-        const session_serial_id = req.params.session_serial_id;
+        const session_id = req.params.session_id.replace(/\s+/g, '');
         // execution of the request
         const result = await pool.query(
-            "DELETE FROM attendance_sessions WHERE session_serial_id = $1 RETURNING *",
-            [session_serial_id]
+            "DELETE FROM attendance_sessions WHERE session_id = $1 RETURNING *",
+            [session_id]
         );
         // Check if session can be found
         if (result.rows.length === 0) {
@@ -406,22 +406,18 @@ app.delete('/attendance_sessions/:session_serial_id', async(req, res) => {
     }
 });
 
-// DELETE route for removing a specific attendance record
-// finds a record based on session and student, and deletes specific record
-app.delete('/attendance_sessions/:session_serial_id/students/:UK_ID', async(req, res) => {
+// DELETE route for removing a specific attendance record by reference_code
+app.delete('/attendance_records/:reference_code', async(req, res) => {
     try {
-        const { session_serial_id, UK_ID } = req.params;
+        const reference_code = req.params.reference_code.replace(/\s+/g, '').toUpperCase();
         // execution of the request
         const result = await pool.query(
-            `DELETE FROM attendance_records 
-             WHERE session_serial_id = $1 
-             AND student_id = (SELECT id FROM students WHERE UK_ID = $2) 
-             RETURNING *`,
-            [session_serial_id, UK_ID]
+            `DELETE FROM attendance_records WHERE reference_code = $1 RETURNING *`,
+            [reference_code]
         );
         // Check if the record can be found
         if (result.rows.length === 0) {
-            return res.status(404).json({ error: "Check-in record not found for this student in this session" });
+            return res.status(404).json({ error: "Check-in record not found for this reference code" });
         }
         // return query request
         res.json({ message: "Student check-in removed", deletedRecord: result.rows[0] });
