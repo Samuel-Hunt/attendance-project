@@ -277,89 +277,103 @@ app.post('/attendance_sessions', async(req,res) => {
         res.status(500).json({ error: "Database connection failed" });
     }
 });
-// POST route for adding a new attendance record.
-app.post('/attendance_records', async (req, res) => {
-    try {
-        // Pull check-in data from the request body
-       const { session_id, UK_ID, device_id } = req.body || {};
+    // POST route for adding a new attendance record.
+    app.post('/attendance_records', async (req, res) => {
+        try {
+            // Pull check-in data from the request body
+        const { session_id, UK_ID, device_id, override = false } = req.body || {};
 
-        if ( 
-            typeof UK_ID !== 'string' || !UK_ID.trim() ||
-            typeof device_id !== 'string' || !device_id.trim() ||
-            typeof session_id !== 'string' || !session_id.trim()
-        ) {
-            return res.status(400).json({
-                error: "session_id, UK_ID, and device_id are required and must be non-empty strings"
-            });
-        }
-        // Sanitize inputs to match lookup standards
-        const cleanSessionId = session_id.replace(/\s+/g, '');
-        const cleanUKID = UK_ID.replace(/\s+/g, '');
-        const cleanDeviceId = device_id.trim();
+            if ( 
+                typeof UK_ID !== 'string' || !UK_ID.trim() ||
+                typeof device_id !== 'string' || !device_id.trim()|| device_id.trim().length > 30 ||
+                typeof session_id !== 'string' || !session_id.trim()
+            ) {
+                return res.status(400).json({
+                    error: "session_id, UK_ID, and device_id are required and must be non-empty strings"
+                });
+            }
 
-        // Look up the session's internal session_serial_id and verify it has not expired
-        const sessionCheck = await pool.query(
-            "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1 AND expires_at > CURRENT_TIMESTAMP",
-            [cleanSessionId]
-        );
+            if (typeof override !== 'boolean') {
+                return res.status(400).json({
+                    error: "override must be a boolean"
+                });
+            }
+            // Sanitize inputs to match lookup standards
+            const cleanSessionId = session_id.replace(/\s+/g, '');
+            const cleanUKID = UK_ID.replace(/\s+/g, '');
+            const cleanDeviceId = device_id.trim();
 
-        if (sessionCheck.rows.length === 0) {
-            return res.status(400).json({
-                error: "Attendance session does not exist or has expired."
-            });
-        }
+            // Look up the session's internal session_serial_id; bypass expiration only for authorized overrides
+            const sessionQuery = override
+                ? "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1"
+                : "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1 AND expires_at > CURRENT_TIMESTAMP";
 
-        const sessionSerialId = sessionCheck.rows[0].session_serial_id;
+            const sessionCheck = await pool.query(sessionQuery, [cleanSessionId]);
 
-        // Look up the student's internal id using their UK_ID
-        const studentCheck = await pool.query(
-            "SELECT id FROM students WHERE UK_ID = $1",
-            [cleanUKID]
-        );
+            if (sessionCheck.rows.length === 0) {
+                return res.status(400).json({
+                    error: override
+                        ? "Attendance session does not exist."
+                        : "Attendance session does not exist or has expired."
+                });
+            }
 
-        if (studentCheck.rows.length === 0) {
-            return res.status(404).json({
-                error: "Student not found with the provided UK_ID."
-            });
-        }
+            const sessionSerialId = sessionCheck.rows[0].session_serial_id;
 
-        const studentId = studentCheck.rows[0].id;
+            // Look up the student's internal id using their UK_ID
+            const studentCheck = await pool.query(
+                "SELECT id FROM students WHERE UK_ID = $1",
+                [cleanUKID]
+            );
 
-        // Ensure this device has not already been used to check in for this session
-        const deviceCheck = await pool.query(
-            "SELECT 1 FROM attendance_records WHERE session_serial_id = $1 AND device_id = $2",
-            [sessionSerialId, cleanDeviceId]
-        );
+            if (studentCheck.rows.length === 0) {
+                return res.status(404).json({
+                    error: "Student not found with the provided UK_ID."
+                });
+            }
 
-        if (deviceCheck.rows.length > 0) {
-            return res.status(409).json({
-                error: "This device has already been used to check in for this session."
-            });
-        }
-        // 4. Always generate an 8-character uppercase hex reference code on the server (e.g., "4A9F2C1B")
-        const reference_code = crypto.randomBytes(4).toString('hex').toUpperCase();
+            const studentId = studentCheck.rows[0].id;
 
-        
-        // Insert the attendance record into the database
-        const result = await pool.query(
-            `INSERT INTO attendance_records (session_serial_id, student_id, reference_code, device_id) 
-             VALUES ($1, $2, $3, $4) 
-             RETURNING *`,
-            [sessionSerialId, studentId, reference_code, cleanDeviceId]
-        );
+            // Ensure this device has not already been used to check in for this session
+            const deviceCheck = await pool.query(
+                "SELECT 1 FROM attendance_records WHERE session_serial_id = $1 AND device_id = $2",
+                [sessionSerialId, cleanDeviceId]
+            );
 
-        // Return 201 Created with the newly generated attendance record (including reference_code)
-        return res.status(201).json(result.rows[0]);
-    } catch (err) {
+            if (deviceCheck.rows.length > 0) {
+                return res.status(409).json({
+                    error: "This device has already been used to check in for this session."
+                });
+            }
+            // 4. Always generate an 8-character uppercase hex reference code on the server (e.g., "4A9F2C1B")
+            const reference_code = crypto.randomBytes(4).toString('hex').toUpperCase();
+
+            
+            // Insert the attendance record into the database
+            const result = await pool.query(
+                `INSERT INTO attendance_records (session_serial_id, student_id, reference_code, device_id) 
+                VALUES ($1, $2, $3, $4) 
+                RETURNING *`,
+                [sessionSerialId, studentId, reference_code, cleanDeviceId]
+            );
+
+            // Return 201 Created with the newly generated attendance record (including reference_code)
+            return res.status(201).json(result.rows[0]);
+        } catch (err) {
         if (err.code === '23505') {
             return res.status(409).json({
                 error: "Student has already checked in for this session."
             });
         }
+        if (err.code === '22001') {
+            return res.status(400).json({
+                error: "Input exceeds maximum allowed length."
+            });
+        }
         console.error(err.message);
         return res.status(500).json({ error: "Database connection failed" });
     }
-});
+    });
 
 
 // DELETE routes

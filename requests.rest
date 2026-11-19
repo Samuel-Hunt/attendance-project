@@ -7,10 +7,10 @@ POST http://localhost:9000/students
 Content-Type: application/json
 
 {
-    "first_name": "Egr8_First",
-    "last_name": "Egr8_Last",
-    "UK_ID": "1234567897",
-    "linkblue_id": "Egr8_Linkblue"
+    "first_name": "Samuel",
+    "last_name": "Hunt",
+    "UK_ID": "912622961",
+    "linkblue_id": "schu236"
 }
 
 ### Create a new attendance session for the capstone class
@@ -19,8 +19,7 @@ Content-Type: application/json
 
 {
     "course_id": "CS498",
-    "session_id": "ABCDE5",
-    "duration": 30
+    "duration": 500
 }
 
 ### Submit an attendance check-in
@@ -28,8 +27,8 @@ POST http://localhost:9000/attendance_records
 Content-Type: application/json
 
 {
-    "session_id": "ABCDE5",
-    "UK_ID": "1234567890",
+    "session_id": "48e23771-753d-4530-9c6c-2d1d0991752a",
+    "UK_ID": "912622961",
     "device_id": "Dell-air-Egr1"
 }
 
@@ -38,13 +37,13 @@ Content-Type: application/json
 ### -------------------------------------------------
 
 ### Get student profile by UK_ID
-GET http://localhost:9000/students/1234567890
+GET http://localhost:9000/students/912622961
 
 ### Get all attendance sessions for CS498
 GET http://localhost:9000/courses/CS498/sessions
 
 ### Get all check-in records for a specific student by UK_ID
-GET http://localhost:9000/students/1234567890/records
+GET http://localhost:9000/students/912622961/records
 
 
 ### -------------------------------------------------
@@ -52,10 +51,10 @@ GET http://localhost:9000/students/1234567890/records
 ### -------------------------------------------------
 
 ### Remove a specific student's check-in from a specific session
-DELETE http://localhost:9000/attendance_sessions/ABCDE5/students/1234567890
+DELETE http://localhost:9000/attendance_records/08DEC85B
 
 ### Delete an entire attendance session (Cascade Test)
-DELETE http://localhost:9000/attendance_sessions/ABCDE5
+DELETE http://localhost:9000/attendance_sessions/ef08d8d3-740c-4dea-b3a5-597ec1a38fbc
 
 ### Delete a student (Cascade Test: Automatically deletes remaining records)
-DELETE http://localhost:9000/students/1234567890
+DELETE http://localhost:9000/students/912622961
