@@ -23,3 +23,11 @@ CREATE TABLE IF NOT EXISTS attendance_records (
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_student_session UNIQUE (session_serial_id, student_id)
 );  
+
+
+/*
+    new table for rosters
+    reference to the students table for student information,
+    when new session is generated, it will create a reference code for each studnet in the roster. 
+    with each student, there will be an attendance status: Present,Absent, Pending
+/*
