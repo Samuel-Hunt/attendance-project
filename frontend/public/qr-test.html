@@ -34,7 +34,7 @@
             font-size: clamp(1.5rem, 5vw, 2.5rem);
         }
 
-        .qr-placeholder {
+        #qr-display {
             display: grid;
             place-items: center;
             width: min(100%, 20rem);
@@ -42,18 +42,85 @@
             margin-inline: auto;
             border: 2px dashed #8195b3;
             border-radius: 0.75rem;
-            background: #f7f9fd;
+            padding: 1.25rem;
+            background: #fff;
             color: #405777;
+        }
+
+        #qr-display canvas,
+        #qr-display img {
+            max-width: 100%;
+            height: auto;
         }
     </style>
 </head>
 <body>
     <main>
         <h1>Classroom QR Test</h1>
-        <div class="qr-placeholder">QR display area</div>
+        <div id="qr-display"></div>
+        <p id="qr-status" role="timer">Loading QR code…</p>
     </main>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+        integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=="
+        crossorigin="anonymous"></script>
     <script>
-        // QR display logic will go here.
+        const refreshIntervalMs = 10_000;
+        // Set to a same-origin POST endpoint when the backend is ready.
+        const qrMetadataEndpoint = "";
+        const qrDisplay = document.getElementById("qr-display");
+        const qrStatus = document.getElementById("qr-status");
+
+        async function sendQrMetadata(payload) {
+            if (!qrMetadataEndpoint) return;
+
+            const response = await fetch(qrMetadataEndpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) {
+                throw new Error(`QR metadata POST failed (${response.status})`);
+            }
+        }
+
+        if (typeof QRCode === "undefined") {
+            qrStatus.setAttribute("role", "status");
+            qrStatus.textContent = "QR library could not load. Check your connection and reload.";
+        } else {
+            const qrCode = new QRCode(qrDisplay, { width: 240, height: 240 });
+
+            function refreshQr() {
+                const randomBytes = crypto.getRandomValues(new Uint8Array(16));
+                const qrId = Array.from(randomBytes, byte => byte.toString(16).padStart(2, "0")).join("");
+                const issuedAtMs = Date.now();
+                const expiresAtMs = issuedAtMs + refreshIntervalMs;
+                const payload = {
+                    qrId,
+                    issuedAt: new Date(issuedAtMs).toISOString(),
+                    expiresAt: new Date(expiresAtMs).toISOString(),
+                };
+
+                qrCode.makeCode(JSON.stringify(payload));
+                sendQrMetadata(payload).catch(error => console.error(error));
+                updateCountdown(expiresAtMs);
+            }
+
+            function updateCountdown(expiresAtMs) {
+                const remainingMs = expiresAtMs - Date.now();
+                if (remainingMs <= 0) {
+                    refreshQr();
+                    return;
+                }
+
+                const seconds = Math.ceil(remainingMs / 1000);
+                qrStatus.textContent = `Time left: ${seconds}s`;
+                const nextTickMs = remainingMs - (seconds - 1) * 1000;
+                setTimeout(() => updateCountdown(expiresAtMs), nextTickMs);
+            }
+
+            refreshQr();
+        }
     </script>
 </body>
 </html>
