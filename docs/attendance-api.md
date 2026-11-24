@@ -179,6 +179,23 @@ curl http://localhost:9000/sessions/abc123/records
 ## Sending data
 
 For POST routes, the request has three parts: the method (`-X POST`), a header saying the body is JSON (`-H`), and the JSON itself (`-d`). Field names in request bodies are case-sensitive, so `UK_ID` must be uppercase.
+### POST /courses/:course_id/roster/bulk
+create roster via CSV
+
+contract for data standarization
+```json
+{
+  "students": [
+    {
+      "UK_ID": "12345678",
+      "first_name": "Milena",
+      "last_name": "Frank",
+      "linkblue_id": "MFRA222"
+    }
+  ]
+}
+```
+
 
 ### POST /students
 Create a student.

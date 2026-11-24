@@ -6,12 +6,19 @@ CREATE TABLE IF NOT EXISTS students (
     linkblue_id VARCHAR(20) UNIQUE NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS course_rosters (
+    roster_id SERIAL PRIMARY KEY,
+    course_id VARCHAR(20) NOT NULL,
+    student_id INT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    CONSTRAINT unique_course_student UNIQUE (course_id, student_id)
+);
+
 CREATE TABLE IF NOT EXISTS attendance_sessions (
-   session_serial_id SERIAL PRIMARY KEY,
-   course_id VARCHAR(20) NOT NULL,
-   expires_at TIMESTAMP NOT NULL,
-   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-   session_id VARCHAR(36) UNIQUE NOT NULL
+    session_serial_id SERIAL PRIMARY KEY,
+    course_id VARCHAR(20) NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    session_id VARCHAR(36) UNIQUE NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS attendance_records (
@@ -19,15 +26,10 @@ CREATE TABLE IF NOT EXISTS attendance_records (
     session_serial_id INT NOT NULL REFERENCES attendance_sessions(session_serial_id) ON DELETE CASCADE,
     student_id INT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
     reference_code VARCHAR(20) UNIQUE NOT NULL,
-    device_id VARCHAR(30) NOT NULL,
-    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT unique_student_session UNIQUE (session_serial_id, student_id)
-);  
-
-
-/*
-    new table for rosters
-    reference to the students table for student information,
-    when new session is generated, it will create a reference code for each studnet in the roster. 
-    with each student, there will be an attendance status: Present,Absent, Pending
-/*
+    status VARCHAR(10) NOT NULL DEFAULT 'Absent' CHECK (status IN ('Absent', 'Pending', 'Present')),
+    device_id VARCHAR(30) DEFAULT NULL,
+    timestamp TIMESTAMP DEFAULT NULL,
+    notes TEXT DEFAULT NULL,
+    CONSTRAINT unique_student_session UNIQUE (session_serial_id, student_id),
+    CONSTRAINT unique_device_session UNIQUE (session_serial_id, device_id)
+);
