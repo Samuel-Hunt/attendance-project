@@ -236,6 +236,70 @@ app.post('/students', async (req, res) => {
     }
 });
 
+
+app.post('/courses/:course_id/roster', async (req, res) => {
+
+    try {
+        // take in clean course_id, then take in UK_ID
+        const cleanCourseID = req.params.course_id.replace(/\s+/g, '').toUpperCase();
+        const { UK_ID } =  req.body || {};
+        // sanitises course_id and UK_ID
+        if (!cleanCourseID || cleanCourseID.length > 20) {
+            return res.status(400).json({
+                error: "course_id must be a non-empty string up to 20 characters"
+            });
+        }
+
+        if (typeof UK_ID !== 'string' || !UK_ID.trim()) {
+            return res.status(400).json({
+                error: "UK_ID is required and must be a non-empty string"
+            });    
+        }
+        //cleans UK_ID
+        const cleanUKID = UK_ID.replace(/\s+/g, '');
+
+        // find student primary key
+        const studentCheck = await pool.query(
+            "SELECT id FROM students WHERE UK_ID = $1",
+            [cleanUKID]
+        );
+        // if student isnt found return error
+        if (studentCheck.rows.length === 0) {
+            return res.status(404).json({
+                error: "Student not found with the provided UK_ID"
+            });
+        }
+
+        const studentID = studentCheck.rows[0].id;
+
+
+        // insert student into course_rosters
+        const result = await pool.query(
+            `INSERT INTO course_rosters (course_id, student_id) 
+             VALUES ($1, $2) 
+             RETURNING *`,
+            [cleanCourseID, studentID]
+        );
+
+        return res.status(201).json(result.rows[0]);
+    }catch (err) {
+        if (err.code === '23505') {
+            return res.status(409).json({
+                error: "Student is already enrolled in this course roster"
+            });
+        }
+        if (err.code === '22001') {
+            return res.status(400).json({
+                error: "Input exceeds maximum allowed length"
+            });
+        }
+        console.error(err.message);
+        return res.status(500).json({ error: "Database connection failed" });
+    }
+});
+
+
+
 app.post('/attendance_sessions', async(req,res) => {
     try {
         // pulling attendance session data from the request body
