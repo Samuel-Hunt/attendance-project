@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Classroom QR Test</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            padding: 1.5rem;
+            display: grid;
+            place-items: center;
+            background: #eef3fb;
+            color: #14284a;
+            font-family: system-ui, sans-serif;
+        }
+
+        main {
+            width: min(100%, 32rem);
+            padding: clamp(1.25rem, 5vw, 3rem);
+            border: 1px solid #ced9e9;
+            border-radius: 1rem;
+            background: #fff;
+            text-align: center;
+        }
+
+        h1 {
+            margin: 0 0 1.5rem;
+            font-size: clamp(1.5rem, 5vw, 2.5rem);
+        }
+
+        .qr-placeholder {
+            display: grid;
+            place-items: center;
+            width: min(100%, 20rem);
+            aspect-ratio: 1;
+            margin-inline: auto;
+            border: 2px dashed #8195b3;
+            border-radius: 0.75rem;
+            background: #f7f9fd;
+            color: #405777;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Classroom QR Test</h1>
+        <div class="qr-placeholder">QR display area</div>
+    </main>
+    <script>
+        // QR display logic will go here.
+    </script>
+</body>
+</html>
