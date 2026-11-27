@@ -35,10 +35,6 @@
         }
 
         #qr-display {
-            position: relative;
-            overflow: hidden;
-            display: grid;
-            place-items: center;
             width: min(100%, 20rem);
             aspect-ratio: 1;
             margin-inline: auto;
@@ -49,34 +45,42 @@
             color: #405777;
         }
 
-        #qr-display canvas,
-        #qr-display img {
-            max-width: 100%;
-            height: auto;
+        #qr-code {
+            --scan-bar-height: 24px;
+            position: relative;
+            overflow: hidden;
+            aspect-ratio: 1;
         }
 
-        #qr-display.is-live::after {
+        #qr-code canvas,
+        #qr-code img {
+            width: 100%;
+            height: auto;
+            vertical-align: top;
+        }
+
+        #qr-code.is-live::after {
             content: "";
             position: absolute;
             top: 0;
             inset-inline: 0;
-            height: 2px;
-            background: rgb(0 167 117 / 48%);
+            height: var(--scan-bar-height);
+            background: linear-gradient(rgb(0 167 117 / 88%), rgb(0 167 117));
             box-shadow:
-                0 -6px rgb(0 167 117 / 24%),
-                0 -12px rgb(0 167 117 / 12%);
+                0 -12px rgb(0 167 117 / 28%),
+                0 -24px rgb(0 167 117 / 13%);
             pointer-events: none;
             animation: qr-sweep 2.5s linear infinite alternate;
         }
 
         @keyframes qr-sweep {
             to {
-                top: calc(100% - 2px);
+                top: calc(100% - var(--scan-bar-height));
             }
         }
 
         @media (prefers-reduced-motion: reduce) {
-            #qr-display.is-live::after {
+            #qr-code.is-live::after {
                 display: none;
             }
         }
@@ -85,7 +89,7 @@
 <body>
     <main>
         <h1>Classroom QR Test</h1>
-        <div id="qr-display"></div>
+        <div id="qr-display"><div id="qr-code"></div></div>
         <p id="qr-status" role="timer">Loading QR code…</p>
     </main>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
@@ -95,7 +99,7 @@
         const refreshIntervalMs = 10_000;
         // Set to a same-origin POST endpoint when the backend is ready.
         const qrMetadataEndpoint = "";
-        const qrDisplay = document.getElementById("qr-display");
+        const qrDisplay = document.getElementById("qr-code");
         const qrStatus = document.getElementById("qr-status");
 
         async function sendQrMetadata(payload) {
@@ -116,7 +120,11 @@
             qrStatus.setAttribute("role", "status");
             qrStatus.textContent = "QR library could not load. Check your connection and reload.";
         } else {
-            const qrCode = new QRCode(qrDisplay, { width: 240, height: 240 });
+            const qrCode = new QRCode(qrDisplay, {
+                width: 320,
+                height: 320,
+                correctLevel: QRCode.CorrectLevel.L,
+            });
 
             function refreshQr() {
                 const randomBytes = crypto.getRandomValues(new Uint8Array(16));
