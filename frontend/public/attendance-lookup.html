@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Attendance Lookup | AttendMe</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --blue: #0033a0;
+            --ink: #172848;
+            --muted: #50627a;
+            --border: #ccd8eb;
+            font: 1rem/1.55 system-ui, sans-serif;
+        }
+
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #f2f6fc; color: var(--ink); }
+        header { background: var(--blue); color: white; border-bottom: 3px solid #1e8aff; }
+        header div, main { width: min(calc(100% - 2rem), 40rem); margin-inline: auto; }
+        header div { padding-block: 0.9rem; font-size: 1.125rem; font-weight: 750; }
+        main { padding-block: clamp(2rem, 7vw, 4.5rem); }
+        h1 { margin: 0; font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -0.045em; line-height: 1.1; }
+        h2 { margin: 0; font-size: 1.25rem; }
+        .intro, .hint { color: var(--muted); }
+        .card, .receipt { padding: clamp(1rem, 4vw, 1.75rem); border: 1px solid var(--border); border-radius: 1rem; background: white; }
+        .card { margin-top: 1.5rem; box-shadow: 0 10px 24px rgb(23 40 72 / 7%); }
+        label { display: block; font-weight: 700; }
+        .hint { margin: 0.25rem 0 0.9rem; font-size: 0.9rem; }
+        .fields { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+        input, button { min-height: 3rem; border-radius: 0.55rem; font: inherit; }
+        input { flex: 1 1 14rem; width: 100%; min-width: 0; padding-inline: 0.8rem; border: 1px solid #8599b8; color: var(--ink); }
+        button { flex: 1 0 auto; padding-inline: 1.15rem; border: 0; background: var(--blue); color: white; font-weight: 700; cursor: pointer; }
+        button:hover { background: #002779; }
+        button:disabled { opacity: 0.7; cursor: wait; }
+        :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+        #message { margin: 0.75rem 0 0; color: var(--muted); }
+        #message:empty { display: none; }
+        .receipt { margin-top: 1rem; border-top: 3px solid var(--blue); }
+        dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1rem; margin: 1rem 0 0; }
+        dt { color: var(--muted); font-size: 0.875rem; }
+        dd { margin: 0.2rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
+    </style>
+</head>
+<body>
+    <header><div>AttendMe</div></header>
+    <main>
+        <h1>Attendance lookup</h1>
+        <p class="intro">Look up one class check-in using the reference code you received after scanning.</p>
+
+        <form id="lookup" class="card" novalidate>
+            <label for="reference">Reference code</label>
+            <p id="reference-hint" class="hint">For example, 4A9F2C1B</p>
+            <div class="fields">
+                <input id="reference" name="reference" type="text" autocomplete="off" autocapitalize="characters"
+                    spellcheck="false" maxlength="32" aria-describedby="reference-hint" required>
+                <button type="submit">Find check-in</button>
+            </div>
+            <p id="message" role="status"></p>
+        </form>
+
+        <section id="receipt" class="receipt" aria-labelledby="receipt-title" hidden>
+            <h2 id="receipt-title">Attendance record found</h2>
+            <dl>
+                <div><dt>Course</dt><dd id="course"></dd></div>
+                <div><dt>Check-in time</dt><dd id="timestamp"></dd></div>
+                <div><dt>Reference code</dt><dd id="receipt-code"></dd></div>
+            </dl>
+        </section>
+    </main>
+    <script>
+        const form = document.getElementById("lookup");
+        const input = document.getElementById("reference");
+        const message = document.getElementById("message");
+        const receipt = document.getElementById("receipt");
+        const submit = form.querySelector("button");
+        const checkInFormat = new Intl.DateTimeFormat("en-US", {
+            dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York",
+        });
+
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (submit.disabled) return;
+
+            receipt.hidden = true;
+            const code = input.value.replace(/\s+/g, "").toUpperCase();
+            if (!/^[A-Z0-9-]{1,20}$/.test(code)) {
+                input.setAttribute("aria-invalid", "true");
+                message.textContent = "Enter a reference code using letters, numbers, or hyphens.";
+                input.focus();
+                return;
+            }
+
+            input.removeAttribute("aria-invalid");
+            input.value = code;
+            input.readOnly = true;
+            submit.disabled = true;
+            message.textContent = "Looking up your check-in…";
+            try {
+                const response = await fetch("/records/" + encodeURIComponent(code), { cache: "no-store" });
+                if (response.status === 404) {
+                    message.textContent = "No check-in found. Check the reference code and try again.";
+                    return;
+                }
+                if (!response.ok) throw new Error("Lookup failed");
+
+                const record = await response.json();
+                if (!record?.reference_code || !record.course_id) throw new Error("Incomplete attendance response");
+                const timestamp = record.timestamp ? new Date(record.timestamp) : null;
+                document.getElementById("course").textContent = record.course_id;
+                document.getElementById("receipt-code").textContent = record.reference_code;
+                document.getElementById("timestamp").textContent = timestamp && Number.isFinite(timestamp.getTime())
+                    ? checkInFormat.format(timestamp) + " ET"
+                    : "Time unavailable";
+                receipt.hidden = false;
+                message.textContent = "Attendance record found.";
+            } catch {
+                message.textContent = "Attendance lookup is unavailable right now. Please try again.";
+            } finally {
+                submit.disabled = false;
+                input.readOnly = false;
+            }
+        });
+    </script>
+</body>
+</html>
