@@ -58,7 +58,7 @@
         #qr-display.is-live::after {
             content: "";
             position: absolute;
-            top: -2px;
+            top: 0;
             inset-inline: 0;
             height: 2px;
             background: rgb(0 167 117 / 48%);
@@ -66,12 +66,12 @@
                 0 -6px rgb(0 167 117 / 24%),
                 0 -12px rgb(0 167 117 / 12%);
             pointer-events: none;
-            animation: qr-sweep 2.5s linear infinite;
+            animation: qr-sweep 2.5s linear infinite alternate;
         }
 
         @keyframes qr-sweep {
             to {
-                top: calc(100% + 14px);
+                top: calc(100% - 2px);
             }
         }
 
