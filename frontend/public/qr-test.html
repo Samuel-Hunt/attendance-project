@@ -47,6 +47,7 @@
 
         #qr-code {
             --scan-bar-height: 24px;
+            --scan-trail-height: 24px;
             position: relative;
             overflow: hidden;
             aspect-ratio: 1;
@@ -64,11 +65,14 @@
             position: absolute;
             top: 0;
             inset-inline: 0;
-            height: var(--scan-bar-height);
-            background: linear-gradient(rgb(0 167 117 / 88%), rgb(0 167 117));
-            box-shadow:
-                0 -12px rgb(0 167 117 / 28%),
-                0 -24px rgb(0 167 117 / 13%);
+            height: calc(var(--scan-bar-height) + var(--scan-trail-height));
+            transform: translateY(calc(-1 * var(--scan-trail-height)));
+            background: linear-gradient(
+                rgb(0 167 117 / 0%),
+                rgb(0 167 117 / 45%) var(--scan-trail-height),
+                rgb(0 167 117) var(--scan-trail-height),
+                rgb(0 167 117)
+            );
             pointer-events: none;
             animation: qr-sweep 2.5s linear infinite alternate;
         }
@@ -96,7 +100,7 @@
         integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=="
         crossorigin="anonymous"></script>
     <script>
-        const refreshIntervalMs = 10_000;
+        const refreshIntervalMs = 60_000;
         // Set to a same-origin POST endpoint when the backend is ready.
         const qrMetadataEndpoint = "";
         const qrDisplay = document.getElementById("qr-code");
