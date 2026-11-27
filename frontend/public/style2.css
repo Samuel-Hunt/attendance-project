@@ -1,168 +1,331 @@
-body {
-    background-color: #f5f5f5;
-    font-family: Arial, sans-serif;
-    color: black;
+:root {
+    --uk-blue: #0033a0;
+    --uk-navy: #1b365d;
+    --portal-ink: #172848;
+    --portal-muted: #50627a;
+    --portal-line: #d8e2f1;
+    --portal-tint: #edf3ff;
+    --portal-error: #aa2630;
 }
 
-/* Header */
+body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background: linear-gradient(180deg, #edf3ff 0, #f7f9fc 29rem);
+    color: var(--portal-ink);
+    font-family: system-ui, sans-serif;
+}
+
 .site-header {
-    background-color: #e0e0e0;
-    padding: 10px;
-    border-bottom: 1px solid gray;
+    background: var(--uk-blue);
+    color: #fff;
+    border-bottom: 3px solid #1e8aff;
 }
 
 .header-content {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 4.25rem;
 }
 
 .brand {
-    font-size: 22px;
-    font-weight: bold;
-    color: blue;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: #fff;
     text-decoration: none;
+    font-size: 1.25rem;
+    font-weight: 750;
+}
+
+.brand .bi {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.6rem;
+    background: rgb(255 255 255 / 15%);
+    font-size: 1.05rem;
+}
+
+.brand:hover {
+    color: #e0ecff;
+}
+
+.brand:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 4px;
 }
 
 .portal-label {
-    font-size: 13px;
-    color: #3b3a3a;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #e5eeff;
 }
 
-/* Main content */
 .portal-wrapper {
-    max-width: 600px;
-    margin: 35px auto;
+    max-width: 38rem;
+    margin: clamp(2rem, 6vw, 4rem) auto 2.5rem;
 }
 
 .welcome-section {
+    margin-bottom: 1.75rem;
     text-align: center;
-    margin-bottom: 25px;
 }
 
 .welcome-icon {
-    font-size: 28px;
-    margin-bottom: 10px;
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    margin: 0 auto 1rem;
+    border: 1px solid #cbdaf5;
+    border-radius: 0.9rem;
+    background: #fff;
+    color: var(--uk-blue);
+    font-size: 1.45rem;
 }
 
 .welcome-section h1 {
-    font-size: 25px;
+    margin: 0 0 0.65rem;
+    color: var(--uk-navy);
+    font-size: clamp(1.8rem, 5vw, 2.75rem);
+    font-weight: 780;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
 }
 
 .welcome-section p {
-    font-size: 14px;
+    max-width: 32rem;
+    margin: 0 auto;
+    color: var(--portal-muted);
 }
 
-/* Progress steps */
 .progress-steps {
-    display: flex;
-    justify-content: center;
-    gap: 15px;
-    margin-bottom: 25px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr) 1px minmax(0, 1fr);
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+    padding: 0.4rem;
+    border: 1px solid var(--portal-line);
+    border-radius: 0.9rem;
+    background: #fff;
 }
 
 .step {
-    font-size: 12px;
-    color: gray;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.2rem;
+    border-radius: 0.6rem;
+    color: var(--portal-muted);
+    text-align: center;
+    font-size: 0.875rem;
+    font-weight: 650;
+    line-height: 1.25;
 }
 
 .step.active {
-    color: blue;
-    font-weight: bold;
+    background: var(--portal-tint);
+    color: var(--uk-blue);
 }
 
 .step-number {
-    margin-right: 3px;
+    display: grid;
+    flex: 0 0 1.5rem;
+    place-items: center;
+    height: 1.5rem;
+    border: 1px solid var(--portal-line);
+    border-radius: 50%;
+    background: #fff;
+    font-size: 0.75rem;
+}
+
+.step.active .step-number {
+    border-color: var(--uk-blue);
+    background: var(--uk-blue);
+    color: #fff;
 }
 
 .step-line {
-    display: none;
+    height: 1.5rem;
+    background: var(--portal-line);
 }
 
-/* Student ID form */
-.form-card {
-    background: white;
-    border: 1px solid #aaa;
-    padding: 20px;
+.form-card,
+.next-step {
+    padding: clamp(1.25rem, 5vw, 2.25rem);
+    border: 1px solid var(--portal-line);
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 12px 32px rgb(27 54 93 / 8%);
 }
 
-.form-card h2 {
-    font-size: 20px;
+.form-card h2,
+.next-step h2 {
+    margin: 0 0 0.5rem;
+    color: var(--uk-navy);
+    font-size: clamp(1.35rem, 4vw, 1.65rem);
+    font-weight: 750;
+    letter-spacing: -0.025em;
 }
 
-.form-description {
-    font-size: 14px;
-    color: #3b3a3a;
+.form-description,
+.next-step > p {
+    color: var(--portal-muted);
 }
 
 .form-label {
-    font-size: 14px;
+    color: var(--portal-ink);
+    font-size: 0.9rem;
+    font-weight: 700;
 }
 
-.form-control {
-    border-radius: 3px;
+.form-control,
+.input-group-text {
+    min-height: 3rem;
+    border-color: #aab9d0;
+    border-radius: 0.6rem;
+}
+
+.input-group-text {
+    padding-inline: 0.9rem;
+    background: var(--portal-tint);
+    color: var(--uk-blue);
+}
+
+.form-control:focus {
+    border-color: var(--uk-blue);
+    box-shadow: 0 0 0 0.2rem rgb(0 51 160 / 15%);
+}
+
+.form-control::placeholder {
+    color: var(--portal-muted);
+}
+
+.btn {
+    --bs-btn-border-radius: 0.6rem;
+    --bs-btn-padding-y: 0.65rem;
+    --bs-btn-padding-x: 1.15rem;
+    --bs-btn-font-weight: 700;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--uk-blue);
+    --bs-btn-border-color: var(--uk-blue);
+    --bs-btn-hover-bg: #00277b;
+    --bs-btn-hover-border-color: #00277b;
+    --bs-btn-active-bg: #00236f;
+    --bs-btn-active-border-color: #00236f;
+    --bs-btn-disabled-bg: var(--uk-blue);
+    --bs-btn-disabled-border-color: var(--uk-blue);
+    --bs-btn-focus-shadow-rgb: 0, 51, 160;
+}
+
+.btn-secondary {
+    --bs-btn-color: var(--uk-blue);
+    --bs-btn-bg: #fff;
+    --bs-btn-border-color: #aab9d0;
+    --bs-btn-hover-color: var(--uk-blue);
+    --bs-btn-hover-bg: var(--portal-tint);
+    --bs-btn-hover-border-color: var(--uk-blue);
+    --bs-btn-focus-shadow-rgb: 0, 51, 160;
 }
 
 .continue-btn {
-    background-color: #0d6efd;
-    color: white;
-    border-radius: 3px;
-    padding: 8px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    width: 100%;
 }
 
 .help-text {
-    margin-top: 20px;
-    font-size: 12px;
-    color: gray;
+    margin: 1.4rem 0 0;
+    padding-top: 1rem;
+    border-top: 1px solid var(--portal-line);
+    color: var(--portal-muted);
+    font-size: 0.875rem;
 }
 
-.error-message {
-    color: red;
-    font-size: 13px;
-    margin-top: 5px;
+.error-message:not(:empty) {
+    margin-top: 0.5rem;
+    color: var(--portal-error);
+    font-size: 0.875rem;
+    font-weight: 600;
 }
 
-/* Device verification demo */
 .next-step {
-    background: white;
-    border: 1px solid gray;
-    padding: 20px;
-    margin-top: 20px;
     text-align: center;
+    overflow-wrap: anywhere;
 }
 
-.next-step-icon {
-    font-size: 25px;
+#verificationStatus,
+#successDetails {
+    padding: 0.75rem 1rem;
+    border-radius: 0.6rem;
+    background: var(--portal-tint);
+    font-weight: 650;
 }
 
-.next-step h2 {
-    font-size: 20px;
+#successDetails p {
+    margin: 0;
 }
 
-.demo-note {
-    color: #777;
-    font-size: 12px;
+#qr-reader {
+    width: 100%;
+    max-width: 28rem;
+    margin: 0 auto 1rem;
+    border-radius: 0.6rem;
+    overflow: hidden;
 }
 
-/* Footer */
+#qr-reader video {
+    display: block;
+    max-width: 100%;
+}
+
+#qrResult:empty {
+    display: none;
+}
+
+#overrideSection {
+    padding: 1rem;
+    border: 1px solid var(--portal-line);
+    border-radius: 0.6rem;
+    background: #f7f9fc;
+    text-align: left;
+}
+
+.next-step .demo-note {
+    margin-bottom: 0;
+    font-size: 0.875rem;
+}
+
 .site-footer {
+    margin-top: auto;
+    padding: 1.25rem 0.75rem;
+    color: var(--portal-muted);
     text-align: center;
-    font-size: 12px;
-    color: gray;
-    margin-top: 40px;
+    font-size: 0.825rem;
 }
 
-/* Mobile */
-@media (max-width: 600px) {
-    .portal-wrapper {
-        margin: 20px 10px;
+@media (max-width: 420px) {
+    .step {
+        flex-direction: column;
+        gap: 0.25rem;
+        min-height: 3.5rem;
+        font-size: 0.75rem;
     }
 
-    .welcome-section h1 {
-        font-size: 22px;
-    }
-
-    .progress-steps {
-        gap: 8px;
+    .step-number {
+        flex: 0 0 auto;
+        width: 1.5rem;
     }
 }
