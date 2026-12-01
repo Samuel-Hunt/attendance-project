@@ -236,7 +236,7 @@ app.post('/students', async (req, res) => {
     }
 });
 
-
+// POST route for adding a student to a course roster
 app.post('/courses/:course_id/roster', async (req, res) => {
 
     try {
@@ -298,7 +298,124 @@ app.post('/courses/:course_id/roster', async (req, res) => {
     }
 });
 
+// POST route for bulk adding a roster to a course via parsed CSV JSON
+app.post('/courses/:course_id/roster/bulk', async (req, res) => {
+    try {
+        const cleanCourseID = req.params.course_id.replace(/\s+/g, '').toUpperCase();
+        const { students } = req.body || {};
 
+        if (!cleanCourseID || cleanCourseID.length > 20) {
+            return res.status(400).json({
+                error: "course_id must be a non-empty string up to 20 characters"
+            });
+        }
+
+        if (!Array.isArray(students) || students.length === 0) {
+            return res.status(400).json({
+                error: "students must be a non-empty array"
+            });
+        }
+
+        // Validate each student object in the array and remove duplicates
+        const uniqueStudents = new Map();
+
+        for (let i = 0; i < students.length; i++) {
+            const entry = students[i];
+
+            if (
+                !entry ||
+                typeof entry.UK_ID !== 'string' || !entry.UK_ID.trim() ||
+                typeof entry.first_name !== 'string' || !entry.first_name.trim() ||
+                typeof entry.last_name !== 'string' || !entry.last_name.trim() ||
+                typeof entry.linkblue_id !== 'string' || !entry.linkblue_id.trim()
+            ) {
+                return res.status(400).json({
+                    error: `Invalid student entry at index ${i}. All fields are required and must be non-empty strings.`
+                });
+            }
+
+            const cleanUKID = entry.UK_ID.replace(/\s+/g, '');
+            const cleanFirstName = entry.first_name.trim();
+            const cleanLastName = entry.last_name.trim();
+            const cleanLinkblueID = entry.linkblue_id.replace(/\s+/g, '').toUpperCase();
+
+            uniqueStudents.set(cleanUKID, {
+                UK_ID: cleanUKID,
+                first_name: cleanFirstName,
+                last_name: cleanLastName,
+                linkblue_id: cleanLinkblueID
+            });
+        }
+
+        //split uniqueStudents into parallel arrays and run the BEGIN/COMMIT transaction
+        const firstNames = [];
+        const lastNames = [];
+        const UK_IDs = [];
+        const linkblue_IDs = [];
+
+        for (const student of uniqueStudents.values()) {
+            firstNames.push(student.first_name);
+            lastNames.push(student.last_name);
+            UK_IDs.push(student.UK_ID);
+            linkblue_IDs.push(student.linkblue_id);
+        }
+
+        const client = await pool.connect();
+
+        try {
+            await client.query('BEGIN');
+
+            // insert students into the students table and retrieve primary keys
+            const studentUpsertResult = await client.query(
+                `INSERT INTO students (first_name, last_name, UK_ID, linkblue_id)
+                 SELECT * FROM UNNEST($1::varchar[], $2::varchar[], $3::varchar[], $4::varchar[])
+                 ON CONFLICT (UK_ID) DO UPDATE SET
+                    first_name = EXCLUDED.first_name,
+                    last_name = EXCLUDED.last_name,
+                    linkblue_id = EXCLUDED.linkblue_id
+                 RETURNING id`,
+                 [firstNames, lastNames, UK_IDs, linkblue_IDs]
+            );
+            const studentIDs = studentUpsertResult.rows.map(row => row.id);
+            // bulk insert into course_rosters
+            const rosterInsertResult = await client.query(
+                `INSERT INTO course_rosters (course_id, student_id)
+                 SELECT $1, unnest($2::int[])
+                 ON CONFLICT (course_id, student_id) DO NOTHING
+                 RETURNING *`,
+                 [cleanCourseID, studentIDs]
+            );
+
+            await client.query('COMMIT');
+
+            return res.status(201).json({
+                message: "Bulk roster added successfully",
+                course_id: cleanCourseID,
+                added_students: rosterInsertResult.rows.length,
+                total_students_processed: uniqueStudents.size
+            });
+        }catch (txErr) {
+            await client.query('ROLLBACK');
+
+            if (txErr.code === '23505') {
+                return res.status(409).json({
+                    error: "Duplicate linkblue_id conflict detected between different UK_IDs"
+                });
+            }
+            if (txErr.code === '22001') {
+                return res.status(400).json({
+                    error: "One or more fields exceed the maximum allowed column length"
+                });
+            }
+            throw txErr; // Pass unexpected DB errors to the outer catch block
+        } finally {
+            client.release();
+        }
+    } catch (err) {
+        console.error(err.message);
+        return res.status(500).json({ error: "Database connection failed" });
+    }
+});
 
 app.post('/attendance_sessions', async(req,res) => {
     try {
@@ -504,6 +621,31 @@ app.delete('/attendance_records/:reference_code', async(req, res) => {
         res.status(500).json({error: "Database connection failed"});
     }
 });
+
+//DELETE route for removing a student from a course roster
+app.delete('/courses/:course_id/roster/:UK_ID', async(req, res) => {
+    try {
+        const cleanCourseID = req.params.course_id.replace(/\s+/g, '').toUpperCase();
+        const cleanUKID = req.params.UK_ID.replace(/\s+/g, '');
+        // execution of the request
+        const result = await pool.query(
+            `DELETE FROM course_rosters 
+             WHERE course_id = $1 AND student_id = (SELECT id FROM students WHERE UK_ID = $2)
+             RETURNING *`,
+            [cleanCourseID, cleanUKID]
+        );
+        // Check if the student was found in the course roster
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Student not found in the specified course roster" });
+        }
+        // return query request
+        res.json({ message: "Student removed from course roster", removedEntry: result.rows[0] });
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
+
 // Start the server and listen on port 9000
 app.listen(9000, () => {
     console.log("=== SERVER RUNNING ON PORT 9000 ===");
