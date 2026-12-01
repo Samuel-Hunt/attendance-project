@@ -86,7 +86,7 @@
             const code = input.value.replace(/\s+/g, "").toUpperCase();
             if (!/^[A-Z0-9-]{1,20}$/.test(code)) {
                 input.setAttribute("aria-invalid", "true");
-                message.textContent = "Enter a reference code using letters, numbers, or hyphens.";
+                message.textContent = "Enter a reference code using letters and numbers.";
                 input.focus();
                 return;
             }
