@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const app = express();
 
 // parse JSON payloads, then static files
-app.use(express.json());
+app.use(express.json({limit: '1mb' }));  // Limit JSON payload to 1MB in case of large lecture halls for roster uploads
 app.use(express.static(path.join(__dirname, 'frontend', 'public')));  // Change __dirname if server.js is moved
 
 
@@ -93,7 +93,7 @@ app.get('/students/:id/records', async(req,res) => {
     }
 });
 
-// GET route for attendance records by linkblue and reference code for a specific session
+// GET route for attendance records reference code for a specific session
 app.get('/records/:reference_code', async(req,res) => {
 
     try {
@@ -185,6 +185,40 @@ app.get('/sessions/:session_id', async(req,res) => {
         res.json(result.rows[0]);
 
 
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
+
+//GET route to display rosters for a specific course by course_id
+app.get('/courses/:course_id/roster', async(req, res) => {
+
+    try {
+        //pull course_id from URL
+        const cleanCourseID = req.params.course_id.replace(/\s+/g, '').toUpperCase();
+
+        if (!cleanCourseID || cleanCourseID.length > 20) {
+            return res.status(400).json({
+                error: "course_id must be a non-empty string up to 20 characters"
+            });
+        }
+        
+        //execution of the request
+        const result = await pool.query(
+            `SELECT 
+                st.first_name,
+                st.last_name,
+                st.UK_ID,
+                st.linkblue_id
+            FROM students st
+            JOIN course_rosters cr ON st.id = cr.student_id
+            WHERE cr.course_id = $1
+            ORDER BY st.last_name ASC, st.first_name ASC`,
+            [cleanCourseID]
+        );
+        // return query request
+        res.json(result.rows);
     } catch (err) {
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
