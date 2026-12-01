@@ -71,14 +71,17 @@ app.get('/students/:id/records', async(req,res) => {
         const result = await pool.query(
             `SELECT 
                 s.course_id,
+                s.created_at,
                 ar.reference_code,
                 ar.timestamp,
-                ar.device_id
+                ar.device_id,
+                ar.status,
+                ar.notes
             FROM attendance_records ar
             JOIN students st ON ar.student_id = st.id
             JOIN attendance_sessions s ON ar.session_serial_id = s.session_serial_id
             WHERE st.UK_ID = $1
-            ORDER BY ar.timestamp DESC`,
+            ORDER BY s.created_at DESC`,
             [UK_ID]
         );
 
@@ -106,6 +109,8 @@ app.get('/records/:reference_code', async(req,res) => {
             `SELECT
                 ar.reference_code,
                 ar.timestamp,
+                ar.status,
+                ar.notes,
                 s.course_id,
                 s.created_at,
                 s.expires_at
@@ -141,6 +146,8 @@ app.get('/sessions/:session_id/records', async(req,res) => {
                 st.last_name,
                 st.UK_ID,
                 ar.reference_code,
+                ar.status,
+                ar.notes,
                 ar.timestamp
             FROM attendance_records ar
             JOIN students st ON ar.student_id = st.id
@@ -203,7 +210,7 @@ app.get('/courses/:course_id/roster', async(req, res) => {
                 error: "course_id must be a non-empty string up to 20 characters"
             });
         }
-        
+
         //execution of the request
         const result = await pool.query(
             `SELECT 
