@@ -594,19 +594,25 @@ app.post('/attendance_sessions', async (req, res) => {
         return res.status(500).json({ error: "Database connection failed" });
     }
 });
-// POST route for adding a new attendance record.
+// POST route for updating a student's pre-populated attendance record on check-in
 app.post('/attendance_records', async (req, res) => {
     try {
         // Pull check-in data from the request body
-    const { session_id, UK_ID, device_id, override = false } = req.body || {};
+        const { session_id, UK_ID, device_id, override = false, notes = null } = req.body || {};
 
-        if ( 
+        if (
             typeof UK_ID !== 'string' || !UK_ID.trim() ||
-            typeof device_id !== 'string' || !device_id.trim()|| device_id.trim().length > 30 ||
+            typeof device_id !== 'string' || !device_id.trim() || device_id.trim().length > 30 ||
             typeof session_id !== 'string' || !session_id.trim()
         ) {
             return res.status(400).json({
-                error: "session_id, UK_ID, and device_id are required and must be non-empty strings"
+                error: "session_id, UK_ID, and device_id are required and must be non-empty strings (device_id max 30 chars)"
+            });
+        }
+
+        if (notes !== null && (typeof notes !== 'string' || notes.length > 255)) {
+            return res.status(400).json({
+                error: "notes must be a string up to 255 characters"
             });
         }
 
@@ -615,12 +621,14 @@ app.post('/attendance_records', async (req, res) => {
                 error: "override must be a boolean"
             });
         }
+
         // Sanitize inputs to match lookup standards
         const cleanSessionId = session_id.replace(/\s+/g, '');
         const cleanUKID = UK_ID.replace(/\s+/g, '');
         const cleanDeviceId = device_id.trim();
+        const cleanNotes = notes ? notes.trim() || null : null;
 
-        // Look up the session's internal session_serial_id; bypass expiration only for authorized overrides
+        // Look up the session's internal session_serial_id; bypass expiration only for override requests
         const sessionQuery = override
             ? "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1"
             : "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1 AND expires_at > CURRENT_TIMESTAMP";
@@ -651,6 +659,24 @@ app.post('/attendance_records', async (req, res) => {
 
         const studentId = studentCheck.rows[0].id;
 
+        // Verify the student has a pre-populated record for this session and hasn't already checked in
+        const existingRecordCheck = await pool.query(
+            "SELECT status FROM attendance_records WHERE session_serial_id = $1 AND student_id = $2",
+            [sessionSerialId, studentId]
+        );
+
+        if (existingRecordCheck.rows.length === 0) {
+            return res.status(404).json({
+                error: "Student is not enrolled in the roster for this attendance session."
+            });
+        }
+
+        if (existingRecordCheck.rows[0].status !== 'Absent') {
+            return res.status(409).json({
+                error: "Student has already checked in or has a pending override request for this session."
+            });
+        }
+
         // Ensure this device has not already been used to check in for this session
         const deviceCheck = await pool.query(
             "SELECT 1 FROM attendance_records WHERE session_serial_id = $1 AND device_id = $2",
@@ -662,34 +688,45 @@ app.post('/attendance_records', async (req, res) => {
                 error: "This device has already been used to check in for this session."
             });
         }
-        // 4. Always generate an 8-character uppercase hex reference code on the server (e.g., "4A9F2C1B")
-        const reference_code = crypto.randomBytes(4).toString('hex').toUpperCase();
 
-        
-        // Insert the attendance record into the database
+        const newStatus = override ? 'Pending' : 'Present';
+
+        // Update the pre-populated attendance record (AND status = 'Absent' guards against simultaneous requests)
         const result = await pool.query(
-            `INSERT INTO attendance_records (session_serial_id, student_id, reference_code, device_id) 
-            VALUES ($1, $2, $3, $4) 
-            RETURNING *`,
-            [sessionSerialId, studentId, reference_code, cleanDeviceId]
+            `UPDATE attendance_records
+             SET status = $1, device_id = $2, timestamp = CURRENT_TIMESTAMP, notes = $3
+             WHERE session_serial_id = $4 AND student_id = $5 AND status = 'Absent'
+             RETURNING *`,
+            [newStatus, cleanDeviceId, cleanNotes, sessionSerialId, studentId]
         );
 
-        // Return 201 Created with the newly generated attendance record (including reference_code)
-        return res.status(201).json(result.rows[0]);
+        if (result.rows.length === 0) {
+            return res.status(409).json({
+                error: "Student has already checked in or has a pending override request for this session."
+            });
+        }
+
+        // Return 200 OK with the updated attendance record (including pre-assigned reference_code)
+        return res.status(200).json(result.rows[0]);
     } catch (err) {
-    if (err.code === '23505') {
-        return res.status(409).json({
-            error: "Student has already checked in for this session."
-        });
+        if (err.code === '23505') {
+            if (err.constraint === 'unique_device_session') {
+                return res.status(409).json({
+                    error: "This device has already been used to check in for this session."
+                });
+            }
+            return res.status(409).json({
+                error: "A conflict occurred while updating this attendance record."
+            });
+        }
+        if (err.code === '22001') {
+            return res.status(400).json({
+                error: "Input exceeds maximum allowed length."
+            });
+        }
+        console.error(err.message);
+        return res.status(500).json({ error: "Database connection failed" });
     }
-    if (err.code === '22001') {
-        return res.status(400).json({
-            error: "Input exceeds maximum allowed length."
-        });
-    }
-    console.error(err.message);
-    return res.status(500).json({ error: "Database connection failed" });
-}
 });
 
 
