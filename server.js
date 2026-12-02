@@ -729,6 +729,95 @@ app.post('/attendance_records', async (req, res) => {
     }
 });
 
+// patch route for override requests
+
+app.patch('/attendance_records/:reference_code', async (req, res) => {
+
+    try {
+
+        const cleanReferenceCode = req.params.reference_code.replace(/\s+/g, '').toUpperCase()
+        const { action, notes = null } = req.body || {};
+        
+        if (!cleanReferenceCode || cleanReferenceCode.length > 50) {
+            return res.status(400).json({
+                error: "reference_code must be a non-empty string up to 50 characters"
+            });
+        }
+
+        if (typeof action !== 'string') {
+            return res.status(400).json({
+                error: "action is required and must be 'approve' or 'reject'"
+            });
+        }
+
+        const cleanAction = action.trim().toLowerCase();
+        if (cleanAction !== 'approve' && cleanAction !== 'reject') {
+            return res.status(400).json({
+                error: "action must be either 'approve' or 'reject'"
+            });
+        }
+
+        if (notes !== null && (typeof notes !== 'string' || notes.length > 255)) {
+            return res.status(400).json({
+                error: "notes must be a string up to 255 characters"
+            });
+        }
+
+        const cleanNotes = typeof notes === 'string' ?  (notes.trim() || null) : null;
+
+        // verify record exists and is in pending review
+
+        const existingCheck = await pool.query(
+            "SELECT status FROM attendance_records WHERE reference_code = $1",
+            [cleanReferenceCode]
+        );
+
+        if (existingCheck.rows.length === 0) {
+            return res.status(404).json({
+                error: "No attendance record found for this reference code"
+            });
+        }
+
+        if (existingCheck.rows[0].status !== 'Pending') {
+            return res.status(409).json({
+                error: `Only 'Pending' records can be reviewed (current status: '${existingCheck.rows[0].status}')`
+            });
+        }
+        // Approve keeps device_id/timestamp; Reject resets both to NULL to free unique_device_session
+        const updateQuery = cleanAction === 'approve'
+            ? `UPDATE attendance_records
+               SET status = 'Present',
+                   notes = COALESCE($1, notes)
+               WHERE reference_code = $2 AND status = 'Pending'
+               RETURNING *`
+            : `UPDATE attendance_records
+               SET status = 'Absent',
+                   device_id = NULL,
+                   timestamp = NULL,
+                   notes = COALESCE($1, notes)
+               WHERE reference_code = $2 AND status = 'Pending'
+               RETURNING *`;
+        
+        const result = await pool.query(updateQuery, [cleanNotes, cleanReferenceCode]);
+
+        if (result.rows.length === 0) {
+            return res.status(409).json({
+                error: "This attendance request has already been reviewed"
+            })
+        }
+        return res.status(200).json(result.rows[0]);
+    } catch (err) {
+        if (err.code === '22001') {
+            return res.status(400).json({
+                error: "Input exceeds max length"
+            })
+        }
+        console.error(err.message);
+        return res.status(500).json({
+            error: "Database connection failed"
+        });
+    }
+})
 
 // DELETE routes
 
