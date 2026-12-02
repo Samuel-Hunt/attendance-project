@@ -79,13 +79,11 @@ function createClassPage() {
     return `<a class="back" href="#classes">← My classes</a><section class="panel form-panel">
         <h1>Create a class</h1>
         <form data-form="class">
-            <label>Class name<input name="name" placeholder="Enter course name" required maxlength="100"></label>
-            <div class="field-grid class-fields">
-                <label>Course ID<input name="code" placeholder="Course ID" required maxlength="24"></label>
-                <label>Section number<input name="sections" placeholder="001, 002" required maxlength="200"><small>Separate multiple section numbers with commas.</small></label>
-                <label>Year<input name="year" type="number" min="1900" max="9999" value="${new Date().getFullYear()}" required></label>
-                <label>Semester<select name="semester" required>${options(semesters, "Fall")}</select></label>
-            </div>
+            <div class="field-grid"><label>Course code<input name="code" placeholder="Course ID" required maxlength="24"></label>
+            <label>Class name<input name="name" required maxlength="100"></label>
+            <label>Semester<select name="semester" required>${options(semesters, "Fall")}</select></label>
+            <label>Year<input name="year" type="number" min="1900" max="9999" value="${new Date().getFullYear()}" required></label></div>
+            <label>Sections<input name="sections" placeholder="001, 002" required maxlength="200"><small>Separate section IDs with commas.</small></label>
             ${formError}<div class="actions"><button>Create class</button><a class="button secondary" href="#classes">Cancel</a></div>
         </form>
     </section>`;
@@ -258,7 +256,7 @@ app.addEventListener("submit", async event => {
                 const sectionIds = [...new Set(field("sections").split(",").map(value => value.trim()).filter(Boolean))];
                 if (!sectionIds.length) throw new Error("Enter at least one section.");
                 const course = await service.createClass({
-                    name: required(field("name"), "Class name"), code: required(field("code"), "Course ID").toUpperCase(),
+                    name: required(field("name"), "Class name"), code: required(field("code"), "Course code").toUpperCase(),
                     semester: field("semester"), year: Number(field("year")), sections: sectionIds,
                 });
                 navigate(`#class/${encode(course.id)}`);
