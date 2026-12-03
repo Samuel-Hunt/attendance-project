@@ -13,24 +13,27 @@
         rel="stylesheet"
     >
 
+    <link rel="icon" href="/attendme-logo.svg">
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="style1.css">
 </head>
 
-<body class="active-page">
-
-    <div class="container-fluid">
-
-        <header class="text-center active-header">
-            <h1>AttendMe</h1>
-            <p>Active Attendance Session</p>
-        </header>
+<body>
+    <header class="site-header">
+        <div class="shell header-inner">
+            <a class="brand" href="/"><img class="brand-mark" src="/attendme-logo.svg" alt="" width="36" height="36"> AttendMe</a>
+            <span class="portal-label">Professor Portal</span>
+        </div>
+    </header>
+    <main class="shell page">
+        <h1 class="page-heading">Active Attendance Session</h1>
 
         <div class="active-layout">
 
             <!-- LEFT: SESSION INFORMATION -->
-            <div class="active-box">
+            <div class="panel active-box">
 
-                <h3>Session Information</h3>
+                <h2>Session Information</h2>
 
                 <!--
                 <p><strong>Class:</strong>
@@ -74,9 +77,9 @@
             </div>
 
             <!-- RIGHT: QR CODE -->
-            <div class="active-box qr-box">
+            <div class="panel active-box qr-box">
 
-                <h3>Attendance QR Code</h3>
+                <h2>Attendance QR Code</h2>
 
                 <p>
                     Students should scan this QR
@@ -106,7 +109,7 @@
 
         </div>
 
-    </div>
+    </main>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="professor.js"></script>

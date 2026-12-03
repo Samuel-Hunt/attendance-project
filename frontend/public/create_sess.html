@@ -11,21 +11,24 @@
         rel="stylesheet"
     >
 
+    <link rel="icon" href="/attendme-logo.svg">
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="style1.css">
 </head>
 
 <body>
+    <header class="site-header">
+        <div class="shell header-inner">
+            <a class="brand" href="/"><img class="brand-mark" src="/attendme-logo.svg" alt="" width="36" height="36"> AttendMe</a>
+            <span class="portal-label">Professor Portal</span>
+        </div>
+    </header>
+    <main class="shell page shell-narrow">
+        <h1 class="page-heading">Create Attendance Session</h1>
 
-    <div class="container">
+        <div class="panel prof-card">
 
-        <header class="text-center mt-5">
-            <h1>AttendMe</h1>
-            <p>Create Attendance Session</p>
-        </header>
-
-        <div class="prof-card">
-
-            <h3>New Session</h3>
+            <h2>New Session</h2>
 
             <form id="sessionForm">
 
@@ -107,7 +110,7 @@
 
         </div>
 
-    </div>
+    </main>
 
     <script src="/js/api.js"></script>
     <script src="professor.js"></script>

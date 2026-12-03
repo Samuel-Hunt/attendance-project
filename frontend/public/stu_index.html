@@ -20,6 +20,8 @@
   >
 
   <!-- Custom CSS -->
+  <link rel="icon" href="/attendme-logo.svg">
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="style2.css">
 </head>
 
@@ -27,26 +29,20 @@
 
   <!-- Header -->
   <header class="site-header">
-    <div class="container">
-      <div class="header-content">
-        <a href="index.html" class="brand">
-          <i class="bi bi-calendar2-check"></i>
-          AttendMe
-        </a>
-
-        <span class="portal-label">Student Portal</span>
+      <div class="shell header-inner">
+          <a class="brand" href="/"><img class="brand-mark" src="/attendme-logo.svg" alt="" width="36" height="36"> AttendMe</a>
+          <span class="portal-label">Student Portal</span>
       </div>
-    </div>
   </header>
 
-  <main class="container">
+  <main class="shell shell-narrow page">
 
     <div class="portal-wrapper">
 
       <!-- Welcome -->
       <section class="welcome-section">
         <div class="welcome-icon">
-          <i class="bi bi-mortarboard-fill"></i>
+          <i class="bi bi-mortarboard-fill" aria-hidden="true"></i>
         </div>
 
         <h1>Record Your Attendance</h1>
@@ -83,7 +79,7 @@
       </nav>
 
       <!-- Student ID Card -->
-      <section class="form-card">
+      <section class="panel form-card">
 
         <h2>Enter Your Linkblue ID</h2>
 
@@ -104,7 +100,7 @@
             <div class="input-group">
 
               <span class="input-group-text">
-                <i class="bi bi-person-badge"></i>
+                <i class="bi bi-person-badge" aria-hidden="true"></i>
               </span>
 
               <input
@@ -130,7 +126,7 @@
           <button type="submit"
                   class="btn btn-primary continue-btn">
             Continue
-            <i class="bi bi-arrow-right"></i>
+            <i class="bi bi-arrow-right" aria-hidden="true"></i>
           </button>
 
         </form>
@@ -144,7 +140,7 @@
       <!-- Demo-only next step -->
 
       <!-- Device Verification -->
-      <section id="nextStep" class="next-step d-none">
+      <section id="nextStep" class="panel next-step d-none">
 
           <h2>Device Verification</h2>
 
@@ -183,7 +179,7 @@
       </section>
 
       <!-- QR Scanner -->
-      <section id="qrSection" class="next-step d-none">
+      <section id="qrSection" class="panel next-step d-none">
 
           <h2>Scan Attendance QR Code</h2>
 
@@ -212,7 +208,7 @@
 
       <!-- Attendance Result -->
       <section id="attendanceResult"
-              class="next-step d-none"
+              class="panel next-step d-none"
               aria-live="polite">
 
           <h2 id="resultTitle"></h2>

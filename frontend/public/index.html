@@ -13,29 +13,25 @@
     rel="stylesheet"
   >
 
-  <!-- Bootstrap Icons -->
-  <link
-    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-    rel="stylesheet"
-  >
-
   <!-- Custom CSS -->
+  <link rel="icon" href="/attendme-logo.svg">
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="style1.css">
 </head>
 
-<body class="prof-home">
+<body>
+    <header class="site-header">
+        <div class="shell header-inner">
+            <a class="brand" href="/"><img class="brand-mark" src="/attendme-logo.svg" alt="" width="36" height="36"> AttendMe</a>
+            <span class="portal-label">Professor Portal</span>
+        </div>
+    </header>
+    <main class="shell page shell-narrow">
+        <h1 class="page-heading">Professor Portal</h1>
 
-    <!-- Header -->
-    <div class="container">
+        <div class="panel prof-card">
 
-        <header class="text-center mt-5">
-            <h1>AttendMe</h1>
-            <p>Professor Portal</p>
-        </header>
-
-        <div class="prof-card">
-
-            <h3>Welcome to AttendMe</h3>
+            <h2>Welcome to AttendMe</h2>
 
             <p>
                 Create attendance sessions and generate
@@ -49,8 +45,8 @@
 
         </div>
 
-        <section class="prof-card mt-4" aria-labelledby="sessionHistoryTitle">
-            <h3 id="sessionHistoryTitle">Course Session History</h3>
+        <section class="panel prof-card" aria-labelledby="sessionHistoryTitle">
+            <h2 id="sessionHistoryTitle">Course Session History</h2>
             <form id="sessionHistoryForm">
                 <div class="row g-2 align-items-end">
                     <div class="col-sm">
@@ -84,7 +80,7 @@
             </div>
         </section>
 
-    </div>
+    </main>
 
     <script src="/js/api.js"></script>
     <script src="session-history.js"></script>

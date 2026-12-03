@@ -4,45 +4,20 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Classroom QR Test</title>
+    <link rel="icon" href="/attendme-logo.svg">
+    <link rel="stylesheet" href="/theme.css">
     <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            min-height: 100vh;
-            margin: 0;
-            padding: 1.5rem;
-            display: grid;
-            place-items: center;
-            background: #eef3fb;
-            color: #14284a;
-            font-family: system-ui, sans-serif;
-        }
-
-        main {
-            width: min(100%, 32rem);
-            padding: clamp(1.25rem, 5vw, 3rem);
-            border: 1px solid #ced9e9;
-            border-radius: 1rem;
-            background: #fff;
-            text-align: center;
-        }
-
-        h1 {
-            margin: 0 0 1.5rem;
-            font-size: clamp(1.5rem, 5vw, 2.5rem);
-        }
+        h1 { margin: 0 0 var(--space-4); }
 
         #qr-display {
             width: min(100%, 20rem);
             aspect-ratio: 1;
             margin-inline: auto;
-            border: 2px dashed #8195b3;
-            border-radius: 0.75rem;
+            border: 2px dashed var(--color-control-border);
+            border-radius: var(--radius-control);
             padding: 1.25rem;
-            background: #fff;
-            color: #405777;
+            background: var(--color-surface);
+            color: var(--color-muted);
         }
 
         #qr-code {
@@ -90,8 +65,9 @@
         }
     </style>
 </head>
-<body>
-    <main>
+<body class="display-body">
+    <main class="panel display">
+        <p class="brand"><img class="brand-mark" src="/attendme-logo.svg" alt="" width="36" height="36"> AttendMe</p>
         <h1>Classroom QR Test</h1>
         <div id="qr-display"><div id="qr-code"></div></div>
         <p id="qr-status" role="timer">Loading QR code…</p>
