@@ -107,10 +107,15 @@ a:hover { color: var(--color-primary-hover); }
 .site-header .brand { color: inherit; }
 .site-header .brand:focus-visible { outline-color: currentColor; }
 
-.brand-mark {
+.brand-wordmark {
     display: block;
-    width: var(--size-logo);
-    height: var(--size-logo);
+    width: 10.5rem;
+    height: auto;
+}
+
+.site-header .brand {
+    padding: .125rem .375rem;
+    background: var(--color-surface);
     border-radius: var(--radius-control);
 }
 
