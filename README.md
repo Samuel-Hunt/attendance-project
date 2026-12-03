@@ -426,6 +426,12 @@ Custom CSS provides additional styling specific to the AttendMe application.
 
 ###### Stylesheet Organization
 
+Edit `frontend/public/theme.css` to change the shared theme. Set `--color-primary` and `--color-primary-hover` for actions, `--color-secondary` for the header and secondary actions, and `--color-accent` for the header border. The spacing, typography, width, radius, and control-height variables in the same file govern shared sizing.
+
+Use `.shell` and `.page` for page content, `.shell-narrow` for single-column forms, and `.panel` for cards. For controls, use `.button`, `.button.secondary`, and `.control` on standalone pages. Bootstrap pages use the corresponding Bootstrap classes, which inherit the same theme.
+
+Replace `frontend/public/attendme-logo.svg` to update the header logo and browser tab icon together. Use Bootstrap Icons for interface icons. Mark decorative icons with `aria-hidden="true"` and give icon-only controls an accessible name.
+
 The frontend uses separate custom stylesheets for the professor and student portals:
 
 | HTML Page | Custom Stylesheet |
