@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const app = express();
 
 // parse JSON payloads, then static files
-app.use(express.json());
+app.use(express.json({limit: '1mb' }));  // Limit JSON payload to 1MB in case of large lecture halls for roster uploads
 app.use(express.static(path.join(__dirname, 'frontend', 'public')));  // Change __dirname if server.js is moved
 
 
@@ -71,14 +71,17 @@ app.get('/students/:id/records', async(req,res) => {
         const result = await pool.query(
             `SELECT 
                 s.course_id,
+                s.created_at,
                 ar.reference_code,
                 ar.timestamp,
-                ar.device_id
+                ar.device_id,
+                ar.status,
+                ar.notes
             FROM attendance_records ar
             JOIN students st ON ar.student_id = st.id
             JOIN attendance_sessions s ON ar.session_serial_id = s.session_serial_id
             WHERE st.UK_ID = $1
-            ORDER BY ar.timestamp DESC`,
+            ORDER BY s.created_at DESC`,
             [UK_ID]
         );
 
@@ -93,7 +96,7 @@ app.get('/students/:id/records', async(req,res) => {
     }
 });
 
-// GET route for attendance records by linkblue and reference code for a specific session
+// GET route for attendance records reference code for a specific session
 app.get('/records/:reference_code', async(req,res) => {
 
     try {
@@ -106,6 +109,8 @@ app.get('/records/:reference_code', async(req,res) => {
             `SELECT
                 ar.reference_code,
                 ar.timestamp,
+                ar.status,
+                ar.notes,
                 s.course_id,
                 s.created_at,
                 s.expires_at
@@ -141,6 +146,8 @@ app.get('/sessions/:session_id/records', async(req,res) => {
                 st.last_name,
                 st.UK_ID,
                 ar.reference_code,
+                ar.status,
+                ar.notes,
                 ar.timestamp
             FROM attendance_records ar
             JOIN students st ON ar.student_id = st.id
@@ -185,6 +192,47 @@ app.get('/sessions/:session_id', async(req,res) => {
         res.json(result.rows[0]);
 
 
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({error: "Database connection failed"});
+    }
+});
+
+//GET route to display rosters for a specific course by course_id
+app.get('/courses/:course_id/sections/:section_number/roster', async(req, res) => {
+
+    try {
+        //pull course_id from URL
+        const cleanCourseID = req.params.course_id.replace(/\s+/g, '').toUpperCase();
+        const cleanSectionNumber = req.params.section_number.replace(/\s+/g, '');
+
+
+        if (!cleanCourseID || cleanCourseID.length > 20) {
+            return res.status(400).json({
+                error: "course_id must be a non-empty string up to 20 characters"
+            });
+        }
+        if (!/^\d{3}$/.test(cleanSectionNumber)) {
+            return res.status(400).json({
+                error: "section_number must be a 3-digit number (e.g., 001)"
+            });
+        }
+
+        //execution of the request
+        const result = await pool.query(
+            `SELECT 
+                st.first_name,
+                st.last_name,
+                st.UK_ID,
+                st.linkblue_id
+            FROM students st
+            JOIN course_rosters cr ON st.id = cr.student_id
+            WHERE cr.course_id = $1 AND cr.section_number = $2
+            ORDER BY st.last_name ASC, st.first_name ASC`,
+            [cleanCourseID, cleanSectionNumber]
+        );
+        // return query request
+        res.json(result.rows);
     } catch (err) {
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
@@ -237,16 +285,22 @@ app.post('/students', async (req, res) => {
 });
 
 // POST route for adding a student to a course roster
-app.post('/courses/:course_id/roster', async (req, res) => {
+app.post('/courses/:course_id/sections/:section_number/roster', async (req, res) => {
 
     try {
-        // take in clean course_id, then take in UK_ID
+        // take in clean course_id and section_number, then take in UK_ID
         const cleanCourseID = req.params.course_id.replace(/\s+/g, '').toUpperCase();
+        const cleanSectionNumber = req.params.section_number.replace(/\s+/g, '');
         const { UK_ID } =  req.body || {};
         // sanitises course_id and UK_ID
         if (!cleanCourseID || cleanCourseID.length > 20) {
             return res.status(400).json({
                 error: "course_id must be a non-empty string up to 20 characters"
+            });
+        }
+        if (!/^\d{3}$/.test(cleanSectionNumber)) {
+            return res.status(400).json({
+                error: "section_number must be a 3-digit number (e.g., 001)"
             });
         }
 
@@ -275,10 +329,10 @@ app.post('/courses/:course_id/roster', async (req, res) => {
 
         // insert student into course_rosters
         const result = await pool.query(
-            `INSERT INTO course_rosters (course_id, student_id) 
-             VALUES ($1, $2) 
+            `INSERT INTO course_rosters (course_id, section_number, student_id) 
+             VALUES ($1, $2, $3) 
              RETURNING *`,
-            [cleanCourseID, studentID]
+            [cleanCourseID, cleanSectionNumber, studentID]
         );
 
         return res.status(201).json(result.rows[0]);
@@ -299,15 +353,22 @@ app.post('/courses/:course_id/roster', async (req, res) => {
 });
 
 // POST route for bulk adding a roster to a course via parsed CSV JSON
-app.post('/courses/:course_id/roster/bulk', async (req, res) => {
+app.post('/courses/:course_id/sections/:section_number/roster/bulk', async (req, res) => {
     try {
         const cleanCourseID = req.params.course_id.replace(/\s+/g, '').toUpperCase();
+        const cleanSectionNumber = req.params.section_number.replace(/\s+/g, '');
+        
         const { students } = req.body || {};
 
         if (!cleanCourseID || cleanCourseID.length > 20) {
             return res.status(400).json({
                 error: "course_id must be a non-empty string up to 20 characters"
             });
+        }
+        if (!/^\d{3}$/.test(cleanSectionNumber)) {
+            return res.status(400).json({
+                error: "section_number must be a 3-digit number (e.g., 001)"
+         });
         }
 
         if (!Array.isArray(students) || students.length === 0) {
@@ -379,11 +440,11 @@ app.post('/courses/:course_id/roster/bulk', async (req, res) => {
             const studentIDs = studentUpsertResult.rows.map(row => row.id);
             // bulk insert into course_rosters
             const rosterInsertResult = await client.query(
-                `INSERT INTO course_rosters (course_id, student_id)
-                 SELECT $1, unnest($2::int[])
-                 ON CONFLICT (course_id, student_id) DO NOTHING
+                `INSERT INTO course_rosters (course_id, section_number, student_id)
+                 SELECT $1, $2, unnest($3::int[])
+                 ON CONFLICT (course_id, section_number, student_id) DO NOTHING
                  RETURNING *`,
-                 [cleanCourseID, studentIDs]
+                 [cleanCourseID, cleanSectionNumber, studentIDs]
             );
 
             await client.query('COMMIT');
@@ -391,6 +452,7 @@ app.post('/courses/:course_id/roster/bulk', async (req, res) => {
             return res.status(201).json({
                 message: "Bulk roster added successfully",
                 course_id: cleanCourseID,
+                section_number: cleanSectionNumber,
                 added_students: rosterInsertResult.rows.length,
                 total_students_processed: uniqueStudents.size
             });
@@ -417,133 +479,244 @@ app.post('/courses/:course_id/roster/bulk', async (req, res) => {
     }
 });
 
-app.post('/attendance_sessions', async(req,res) => {
+// POST route for creating a new attendance session and pre-populating Absent records for the section roster
+app.post('/attendance_sessions', async (req, res) => {
     try {
-        // pulling attendance session data from the request body
-        // Set default duration to 15 seconds if not provided
-        const { course_id, duration = 15 } = req.body || {};
+        // Pull attendance session data from the request body (default duration: 15 seconds)
+        const { course_id, section_number, duration = 15 } = req.body || {};
 
-        // Validate course_id before saving
+        // Validate course_id and section_number types before sanitizing
         if (typeof course_id !== 'string' || !course_id.trim()) {
-            return res.status(400).json({ 
-                error: "course_id is required and must be a non-empty string" 
+            return res.status(400).json({
+                error: "course_id is required and must be a non-empty string"
+            });
+        }
+
+        if (typeof section_number !== 'string' || !section_number.trim()) {
+            return res.status(400).json({
+                error: "section_number is required and must be a 3-digit string (e.g., 001)"
+            });
+        }
+
+        const cleanCourseId = course_id.replace(/\s+/g, '').toUpperCase();
+        const cleanSectionNumber = section_number.replace(/\s+/g, '');
+
+        if (cleanCourseId.length > 20) {
+            return res.status(400).json({
+                error: "course_id must be up to 20 characters"
+            });
+        }
+
+        if (!/^\d{3}$/.test(cleanSectionNumber)) {
+            return res.status(400).json({
+                error: "section_number must be a 3-digit number (e.g., 001)"
             });
         }
 
         // Validate duration is a finite positive number
         if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0) {
-            return res.status(400).json({ 
-                error: "duration must be a positive number" 
+            return res.status(400).json({
+                error: "duration must be a positive number"
             });
         }
 
-        // Sanitize course_id and generate a unique UUID for session_id
-        const cleanCourseId = course_id.replace(/\s+/g, '').toUpperCase();
         const session_id = crypto.randomUUID();
-        // execution of the request
-         const result = await pool.query(
-            `INSERT INTO attendance_sessions (course_id, session_id, expires_at) 
-             VALUES ($1, $2, CURRENT_TIMESTAMP + make_interval(secs => $3)) 
-             RETURNING *`,
-            [cleanCourseId, session_id, duration]
-        );
-        // return query request
-        res.status(201).json(result.rows[0]);
-        // if an error occurs with the database or query, catch the error
-    } catch (err) {
-        if (err.code === '23505') {
-            return res.status(409).json({ error: "A session with this session_id already exists" });
+        const client = await pool.connect();
+
+        try {
+            await client.query('BEGIN');
+
+            // 1. Fetch all students enrolled in this course and section
+            const rosterResult = await client.query(
+                `SELECT student_id
+                 FROM course_rosters
+                 WHERE course_id = $1 AND section_number = $2`,
+                [cleanCourseId, cleanSectionNumber]
+            );
+
+            if (rosterResult.rows.length === 0) {
+                await client.query('ROLLBACK');
+                return res.status(404).json({
+                    error: "No students enrolled in the roster for this course and section"
+                });
+            }
+
+            // 2. Create the attendance session
+            const sessionResult = await client.query(
+                `INSERT INTO attendance_sessions (course_id, section_number, session_id, expires_at)
+                 VALUES ($1, $2, $3, CURRENT_TIMESTAMP + make_interval(secs => $4))
+                 RETURNING *`,
+                [cleanCourseId, cleanSectionNumber, session_id, duration]
+            );
+
+            const session = sessionResult.rows[0];
+            const studentIDs = rosterResult.rows.map(row => row.student_id);
+
+            // 3. Generate a guaranteed-unique 8-character uppercase hex reference_code per student
+            const codeSet = new Set();
+            while (codeSet.size < studentIDs.length) {
+                codeSet.add(crypto.randomBytes(4).toString('hex').toUpperCase());
+            }
+            const referenceCodes = Array.from(codeSet);
+
+            // 4. Bulk pre-populate attendance_records (status defaults to 'Absent', device_id & timestamp to NULL)
+            await client.query(
+                `INSERT INTO attendance_records (session_serial_id, student_id, reference_code)
+                 SELECT $1, UNNEST($2::int[]), UNNEST($3::varchar[])`,
+                [session.session_serial_id, studentIDs, referenceCodes]
+            );
+
+            await client.query('COMMIT');
+
+            return res.status(201).json({
+                ...session,
+                enrolled_count: studentIDs.length
+            });
+        } catch (txErr) {
+            await client.query('ROLLBACK');
+
+            if (txErr.code === '23505') {
+                return res.status(409).json({
+                    error: "A unique constraint conflict occurred while creating the session or attendance records"
+                });
+            }
+            if (txErr.code === '22001') {
+                return res.status(400).json({
+                    error: "Input exceeds maximum allowed length"
+                });
+            }
+            throw txErr;
+        } finally {
+            client.release();
         }
+    } catch (err) {
         console.error(err.message);
-        res.status(500).json({ error: "Database connection failed" });
+        return res.status(500).json({ error: "Database connection failed" });
     }
 });
-    // POST route for adding a new attendance record.
-    app.post('/attendance_records', async (req, res) => {
-        try {
-            // Pull check-in data from the request body
-        const { session_id, UK_ID, device_id, override = false } = req.body || {};
+// POST route for updating a student's pre-populated attendance record on check-in
+app.post('/attendance_records', async (req, res) => {
+    try {
+        // Pull check-in data from the request body
+        const { session_id, UK_ID, device_id, override = false, notes = null } = req.body || {};
 
-            if ( 
-                typeof UK_ID !== 'string' || !UK_ID.trim() ||
-                typeof device_id !== 'string' || !device_id.trim()|| device_id.trim().length > 30 ||
-                typeof session_id !== 'string' || !session_id.trim()
-            ) {
-                return res.status(400).json({
-                    error: "session_id, UK_ID, and device_id are required and must be non-empty strings"
-                });
-            }
+        if (
+            typeof UK_ID !== 'string' || !UK_ID.trim() ||
+            typeof device_id !== 'string' || !device_id.trim() || device_id.trim().length > 30 ||
+            typeof session_id !== 'string' || !session_id.trim()
+        ) {
+            return res.status(400).json({
+                error: "session_id, UK_ID, and device_id are required and must be non-empty strings (device_id max 30 chars)"
+            });
+        }
 
-            if (typeof override !== 'boolean') {
-                return res.status(400).json({
-                    error: "override must be a boolean"
-                });
-            }
-            // Sanitize inputs to match lookup standards
-            const cleanSessionId = session_id.replace(/\s+/g, '');
-            const cleanUKID = UK_ID.replace(/\s+/g, '');
-            const cleanDeviceId = device_id.trim();
+        if (notes !== null && (typeof notes !== 'string' || notes.length > 255)) {
+            return res.status(400).json({
+                error: "notes must be a string up to 255 characters"
+            });
+        }
 
-            // Look up the session's internal session_serial_id; bypass expiration only for authorized overrides
-            const sessionQuery = override
-                ? "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1"
-                : "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1 AND expires_at > CURRENT_TIMESTAMP";
+        if (typeof override !== 'boolean') {
+            return res.status(400).json({
+                error: "override must be a boolean"
+            });
+        }
 
-            const sessionCheck = await pool.query(sessionQuery, [cleanSessionId]);
+        // Sanitize inputs to match lookup standards
+        const cleanSessionId = session_id.replace(/\s+/g, '');
+        const cleanUKID = UK_ID.replace(/\s+/g, '');
+        const cleanDeviceId = device_id.trim();
+        const cleanNotes = notes ? notes.trim() || null : null;
 
-            if (sessionCheck.rows.length === 0) {
-                return res.status(400).json({
-                    error: override
-                        ? "Attendance session does not exist."
-                        : "Attendance session does not exist or has expired."
-                });
-            }
+        // Look up the session's internal session_serial_id; bypass expiration only for override requests
+        const sessionQuery = override
+            ? "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1"
+            : "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1 AND expires_at > CURRENT_TIMESTAMP";
 
-            const sessionSerialId = sessionCheck.rows[0].session_serial_id;
+        const sessionCheck = await pool.query(sessionQuery, [cleanSessionId]);
 
-            // Look up the student's internal id using their UK_ID
-            const studentCheck = await pool.query(
-                "SELECT id FROM students WHERE UK_ID = $1",
-                [cleanUKID]
-            );
+        if (sessionCheck.rows.length === 0) {
+            return res.status(400).json({
+                error: override
+                    ? "Attendance session does not exist."
+                    : "Attendance session does not exist or has expired."
+            });
+        }
 
-            if (studentCheck.rows.length === 0) {
-                return res.status(404).json({
-                    error: "Student not found with the provided UK_ID."
-                });
-            }
+        const sessionSerialId = sessionCheck.rows[0].session_serial_id;
 
-            const studentId = studentCheck.rows[0].id;
+        // Look up the student's internal id using their UK_ID
+        const studentCheck = await pool.query(
+            "SELECT id FROM students WHERE UK_ID = $1",
+            [cleanUKID]
+        );
 
-            // Ensure this device has not already been used to check in for this session
-            const deviceCheck = await pool.query(
-                "SELECT 1 FROM attendance_records WHERE session_serial_id = $1 AND device_id = $2",
-                [sessionSerialId, cleanDeviceId]
-            );
+        if (studentCheck.rows.length === 0) {
+            return res.status(404).json({
+                error: "Student not found with the provided UK_ID."
+            });
+        }
 
-            if (deviceCheck.rows.length > 0) {
+        const studentId = studentCheck.rows[0].id;
+
+        // Verify the student has a pre-populated record for this session and hasn't already checked in
+        const existingRecordCheck = await pool.query(
+            "SELECT status FROM attendance_records WHERE session_serial_id = $1 AND student_id = $2",
+            [sessionSerialId, studentId]
+        );
+
+        if (existingRecordCheck.rows.length === 0) {
+            return res.status(404).json({
+                error: "Student is not enrolled in the roster for this attendance session."
+            });
+        }
+
+        if (existingRecordCheck.rows[0].status !== 'Absent') {
+            return res.status(409).json({
+                error: "Student has already checked in or has a pending override request for this session."
+            });
+        }
+
+        // Ensure this device has not already been used to check in for this session
+        const deviceCheck = await pool.query(
+            "SELECT 1 FROM attendance_records WHERE session_serial_id = $1 AND device_id = $2",
+            [sessionSerialId, cleanDeviceId]
+        );
+
+        if (deviceCheck.rows.length > 0) {
+            return res.status(409).json({
+                error: "This device has already been used to check in for this session."
+            });
+        }
+
+        const newStatus = override ? 'Pending' : 'Present';
+
+        // Update the pre-populated attendance record (AND status = 'Absent' guards against simultaneous requests)
+        const result = await pool.query(
+            `UPDATE attendance_records
+             SET status = $1, device_id = $2, timestamp = CURRENT_TIMESTAMP, notes = $3
+             WHERE session_serial_id = $4 AND student_id = $5 AND status = 'Absent'
+             RETURNING *`,
+            [newStatus, cleanDeviceId, cleanNotes, sessionSerialId, studentId]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(409).json({
+                error: "Student has already checked in or has a pending override request for this session."
+            });
+        }
+
+        // Return 200 OK with the updated attendance record (including pre-assigned reference_code)
+        return res.status(200).json(result.rows[0]);
+    } catch (err) {
+        if (err.code === '23505') {
+            if (err.constraint === 'unique_device_session') {
                 return res.status(409).json({
                     error: "This device has already been used to check in for this session."
                 });
             }
-            // 4. Always generate an 8-character uppercase hex reference code on the server (e.g., "4A9F2C1B")
-            const reference_code = crypto.randomBytes(4).toString('hex').toUpperCase();
-
-            
-            // Insert the attendance record into the database
-            const result = await pool.query(
-                `INSERT INTO attendance_records (session_serial_id, student_id, reference_code, device_id) 
-                VALUES ($1, $2, $3, $4) 
-                RETURNING *`,
-                [sessionSerialId, studentId, reference_code, cleanDeviceId]
-            );
-
-            // Return 201 Created with the newly generated attendance record (including reference_code)
-            return res.status(201).json(result.rows[0]);
-        } catch (err) {
-        if (err.code === '23505') {
             return res.status(409).json({
-                error: "Student has already checked in for this session."
+                error: "A conflict occurred while updating this attendance record."
             });
         }
         if (err.code === '22001') {
@@ -554,8 +727,97 @@ app.post('/attendance_sessions', async(req,res) => {
         console.error(err.message);
         return res.status(500).json({ error: "Database connection failed" });
     }
-    });
+});
 
+// patch route for override requests
+
+app.patch('/attendance_records/:reference_code', async (req, res) => {
+
+    try {
+
+        const cleanReferenceCode = req.params.reference_code.replace(/\s+/g, '').toUpperCase()
+        const { action, notes = null } = req.body || {};
+        
+        if (!cleanReferenceCode || cleanReferenceCode.length > 50) {
+            return res.status(400).json({
+                error: "reference_code must be a non-empty string up to 50 characters"
+            });
+        }
+
+        if (typeof action !== 'string') {
+            return res.status(400).json({
+                error: "action is required and must be 'approve' or 'reject'"
+            });
+        }
+
+        const cleanAction = action.trim().toLowerCase();
+        if (cleanAction !== 'approve' && cleanAction !== 'reject') {
+            return res.status(400).json({
+                error: "action must be either 'approve' or 'reject'"
+            });
+        }
+
+        if (notes !== null && (typeof notes !== 'string' || notes.length > 255)) {
+            return res.status(400).json({
+                error: "notes must be a string up to 255 characters"
+            });
+        }
+
+        const cleanNotes = typeof notes === 'string' ?  (notes.trim() || null) : null;
+
+        // verify record exists and is in pending review
+
+        const existingCheck = await pool.query(
+            "SELECT status FROM attendance_records WHERE reference_code = $1",
+            [cleanReferenceCode]
+        );
+
+        if (existingCheck.rows.length === 0) {
+            return res.status(404).json({
+                error: "No attendance record found for this reference code"
+            });
+        }
+
+        if (existingCheck.rows[0].status !== 'Pending') {
+            return res.status(409).json({
+                error: `Only 'Pending' records can be reviewed (current status: '${existingCheck.rows[0].status}')`
+            });
+        }
+        // Approve keeps device_id/timestamp; Reject resets both to NULL to free unique_device_session
+        const updateQuery = cleanAction === 'approve'
+            ? `UPDATE attendance_records
+               SET status = 'Present',
+                   notes = COALESCE($1, notes)
+               WHERE reference_code = $2 AND status = 'Pending'
+               RETURNING *`
+            : `UPDATE attendance_records
+               SET status = 'Absent',
+                   device_id = NULL,
+                   timestamp = NULL,
+                   notes = COALESCE($1, notes)
+               WHERE reference_code = $2 AND status = 'Pending'
+               RETURNING *`;
+        
+        const result = await pool.query(updateQuery, [cleanNotes, cleanReferenceCode]);
+
+        if (result.rows.length === 0) {
+            return res.status(409).json({
+                error: "This attendance request has already been reviewed"
+            })
+        }
+        return res.status(200).json(result.rows[0]);
+    } catch (err) {
+        if (err.code === '22001') {
+            return res.status(400).json({
+                error: "Input exceeds max length"
+            })
+        }
+        console.error(err.message);
+        return res.status(500).json({
+            error: "Database connection failed"
+        });
+    }
+})
 
 // DELETE routes
 
@@ -623,16 +885,17 @@ app.delete('/attendance_records/:reference_code', async(req, res) => {
 });
 
 //DELETE route for removing a student from a course roster
-app.delete('/courses/:course_id/roster/:UK_ID', async(req, res) => {
+app.delete('/courses/:course_id/sections/:section_number/roster/:UK_ID', async(req, res) => {
     try {
         const cleanCourseID = req.params.course_id.replace(/\s+/g, '').toUpperCase();
+        const cleanSectionNumber = req.params.section_number.replace(/\s+/g, '');
         const cleanUKID = req.params.UK_ID.replace(/\s+/g, '');
         // execution of the request
         const result = await pool.query(
             `DELETE FROM course_rosters 
-             WHERE course_id = $1 AND student_id = (SELECT id FROM students WHERE UK_ID = $2)
+             WHERE course_id = $1 AND section_number = $2 AND student_id = (SELECT id FROM students WHERE UK_ID = $3)
              RETURNING *`,
-            [cleanCourseID, cleanUKID]
+            [cleanCourseID, cleanSectionNumber, cleanUKID]
         );
         // Check if the student was found in the course roster
         if (result.rows.length === 0) {

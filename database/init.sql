@@ -9,14 +9,15 @@ CREATE TABLE IF NOT EXISTS students (
 CREATE TABLE IF NOT EXISTS course_rosters (
     roster_id SERIAL PRIMARY KEY,
     course_id VARCHAR(20) NOT NULL,
+    section_number VARCHAR(3) NOT NULL,
     student_id INT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
-    CONSTRAINT unique_course_student UNIQUE (course_id, student_id)
+    CONSTRAINT unique_course_section_student UNIQUE (course_id, section_number, student_id)
 );
 
 CREATE TABLE IF NOT EXISTS attendance_sessions (
     session_serial_id SERIAL PRIMARY KEY,
     course_id VARCHAR(20) NOT NULL,
-    section_number VARCHAR(20) DEFAULT NULL,
+    section_number VARCHAR(3) NOT NULL,
     session_date DATE DEFAULT CURRENT_DATE,
     duration_minutes INT DEFAULT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
