@@ -36,11 +36,11 @@ function authPage(signUp) {
         <h1>${signUp ? "Create an account" : "Sign in to AttendMe"}</h1>
         <p class="muted">${override ? "Sign in with the configured demo account." : "This demo saves accounts and attendance on this browser. Use a demo password."}</p>
         <form data-form="${signUp ? "signup" : "signin"}">
-            ${signUp ? '<label>Name<input name="name" required maxlength="80" autocomplete="name"></label>' : ""}
-            <label>Email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>
-            <label>Password<input type="password" name="password" required ${signUp ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}></label>
+            ${signUp ? '<label>Name<input class="control" name="name" required maxlength="80" autocomplete="name"></label>' : ""}
+            <label>Email<input class="control" type="email" name="email" required maxlength="254" autocomplete="email"></label>
+            <label>Password<input class="control" type="password" name="password" required ${signUp ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'}></label>
             ${formError}
-            <button type="submit">${signUp ? "Create account" : "Sign in"}</button>
+            <button class="button" type="submit">${signUp ? "Create account" : "Sign in"}</button>
         </form>
         ${override ? "" : `<p>${signUp ? 'Already have an account? <a href="#signin">Sign in</a>' : 'New here? <a href="#signup">Create an account</a>'}</p>`}
     </section>`;
@@ -60,9 +60,9 @@ function classList(courses) {
     return `<div class="heading"><div><p class="eyebrow">Professor portal</p><h1>My classes</h1><p class="muted">Choose a class to manage its attendance sessions.</p></div>
         <a class="button" href="#new-class">Create class</a></div>
         <div class="filters" aria-label="Filter classes">
-            <label>Year<select data-filter="year"><option value="">All years</option>${options(years, filters.year)}</select></label>
-            <label>Semester<select data-filter="term"><option value="">All semesters</option>${options(semesters, filters.term)}</select></label>
-            <label>Sort<select data-filter="sort">
+            <label>Year<select class="control" data-filter="year"><option value="">All years</option>${options(years, filters.year)}</select></label>
+            <label>Semester<select class="control" data-filter="term"><option value="">All semesters</option>${options(semesters, filters.term)}</select></label>
+            <label>Sort<select class="control" data-filter="sort">
                 <option value="new" ${filters.sort === "new" ? "selected" : ""}>Newest term</option>
                 <option value="old" ${filters.sort === "old" ? "selected" : ""}>Oldest term</option>
                 <option value="code" ${filters.sort === "code" ? "selected" : ""}>Course code</option>
@@ -79,12 +79,12 @@ function createClassPage() {
     return `<a class="back" href="#classes">← My classes</a><section class="panel form-panel">
         <h1>Create a class</h1>
         <form data-form="class">
-            <div class="field-grid"><label>Course code<input name="code" placeholder="Course ID" required maxlength="24"></label>
-            <label>Class name<input name="name" required maxlength="100"></label>
-            <label>Semester<select name="semester" required>${options(semesters, "Fall")}</select></label>
-            <label>Year<input name="year" type="number" min="1900" max="9999" value="${new Date().getFullYear()}" required></label></div>
-            <label>Sections<input name="sections" placeholder="001, 002" required maxlength="200"><small>Separate section IDs with commas.</small></label>
-            ${formError}<div class="actions"><button>Create class</button><a class="button secondary" href="#classes">Cancel</a></div>
+            <div class="field-grid"><label>Course code<input class="control" name="code" placeholder="Course ID" required maxlength="24"></label>
+            <label>Class name<input class="control" name="name" required maxlength="100"></label>
+            <label>Semester<select class="control" name="semester" required>${options(semesters, "Fall")}</select></label>
+            <label>Year<input class="control" name="year" type="number" min="1900" max="9999" value="${new Date().getFullYear()}" required></label></div>
+            <label>Sections<input class="control" name="sections" placeholder="001, 002" required maxlength="200"><small>Separate section IDs with commas.</small></label>
+            ${formError}<div class="actions"><button class="button">Create class</button><a class="button secondary" href="#classes">Cancel</a></div>
         </form>
     </section>`;
 }
@@ -92,23 +92,23 @@ function createClassPage() {
 function createSessionPage() {
     return `<section class="panel form-panel"><h2>Create attendance session</h2>
         <form data-form="session">
-            <label>Session name<input name="title" placeholder="Week 1 lecture" required maxlength="100"></label>
-            <div class="field-grid"><label>Activation<select name="startMode"><option value="now">Start now</option><option value="scheduled">Schedule for later</option></select></label>
-            <label id="start-time" hidden>Activation date and time<input disabled name="startAt" type="datetime-local" step="1" required></label>
-            <label>Expiration<select name="expiryMode">
+            <label>Session name<input class="control" name="title" placeholder="Week 1 lecture" required maxlength="100"></label>
+            <div class="field-grid"><label>Activation<select class="control" name="startMode"><option value="now">Start now</option><option value="scheduled">Schedule for later</option></select></label>
+            <label id="start-time" hidden>Activation date and time<input class="control" disabled name="startAt" type="datetime-local" step="1" required></label>
+            <label>Expiration<select class="control" name="expiryMode">
                 <option value="300">5 minutes after activation</option><option value="600" selected>10 minutes after activation</option>
                 <option value="900">15 minutes after activation</option><option value="1800">30 minutes after activation</option>
                 <option value="3600">1 hour after activation</option><option value="duration">Custom duration</option>
                 <option value="absolute">Exact date and time</option>
             </select></label>
-            <label id="end-time" hidden>Expiration date and time<input disabled name="expireAt" type="datetime-local" step="1" required></label></div>
+            <label id="end-time" hidden>Expiration date and time<input class="control" disabled name="expireAt" type="datetime-local" step="1" required></label></div>
             <fieldset id="duration" hidden><legend>Time after activation</legend><div class="field-grid duration">
-                <label>Hours<input disabled name="hours" type="number" min="0" max="9999" value="0" required></label>
-                <label>Minutes<input disabled name="minutes" type="number" min="0" max="59" value="10" required></label>
-                <label>Seconds<input disabled name="seconds" type="number" min="0" max="59" value="0" required></label>
+                <label>Hours<input class="control" disabled name="hours" type="number" min="0" max="9999" value="0" required></label>
+                <label>Minutes<input class="control" disabled name="minutes" type="number" min="0" max="59" value="10" required></label>
+                <label>Seconds<input class="control" disabled name="seconds" type="number" min="0" max="59" value="0" required></label>
             </div></fieldset>
             <small class="muted">Dates and times use your browser’s time zone.</small>
-            ${formError}<div class="actions"><button>Create session</button></div>
+            ${formError}<div class="actions"><button class="button">Create session</button></div>
         </form>
     </section>`;
 }
@@ -117,7 +117,7 @@ function sessionList(sessions, view) {
     return `<div class="session-list">${sessions.map(session => `<article class="session-row">
         <div><h3>${escape(session.title)}</h3><p class="muted">${date(session.startsAt)} → ${date(session.endedAt || session.expiresAt)}</p>
         <p class="session-id">ID ${escape(session.id)}</p></div>
-        ${view === "history" ? `<button type="button" class="secondary" data-download="${escape(session.id)}">Download CSV</button>` : ""}
+        ${view === "history" ? `<button type="button" class="button secondary" data-download="${escape(session.id)}">Download CSV</button>` : ""}
     </article>`).join("") || `<div class="empty">No ${view === "history" ? "past" : "upcoming"} sessions for this section.</div>`}</div>`;
 }
 
@@ -126,8 +126,8 @@ function livePanel(active) {
     return `<article class="session-row"><div><span class="pill live" data-countdown="${escape(active.expiresAt)}">Live</span>
         <h3>${escape(active.title)}</h3><p class="muted">Closes ${date(active.expiresAt)}</p>
         <p class="session-id">ID ${escape(active.id)}</p></div>
-        <div class="actions"><button type="button" data-display="${escape(active.displayId)}">Open QR display</button>
-        <button type="button" class="secondary danger" data-end="${escape(active.id)}">End session</button></div></article>`;
+        <div class="actions"><button class="button" type="button" data-display="${escape(active.displayId)}">Open QR display</button>
+        <button type="button" class="button secondary danger" data-end="${escape(active.id)}">End session</button></div></article>`;
 }
 
 function workspace(course, section, sessions, view) {
@@ -139,8 +139,8 @@ function workspace(course, section, sessions, view) {
     const nav = [["overview", "Overview"], ["create", "Create session"], ["upcoming", "Upcoming"], ["history", "History"], ["live", "Live"]];
     const overview = `<div class="overview-grid">
         <section class="panel"><h2>Quick search</h2><form data-form="lookup">
-            <label>Session ID or student reference ID<input name="query" required maxlength="100"></label>
-            <button type="submit" class="secondary">Search</button>${formError}</form><div data-results aria-live="polite"></div>
+            <label>Session ID or student reference ID<input class="control" name="query" required maxlength="100"></label>
+            <button type="submit" class="button secondary">Search</button>${formError}</form><div data-results aria-live="polite"></div>
         </section>
         <section class="panel"><h2>Coming up</h2>${upcoming.length
             ? `<h3>${escape(upcoming[0].title)}</h3><p class="muted">${date(upcoming[0].startsAt)}</p>`
@@ -157,7 +157,7 @@ function workspace(course, section, sessions, view) {
     return `<a class="back" href="#classes">← My classes</a>
         <div class="heading"><div><p class="eyebrow">${escape(course.semester)} ${escape(course.year)}</p>
         <h1>${escape(course.code)}</h1><p class="muted">${escape(course.name)}</p></div>
-        <label>Section<select data-section>${options(course.sections, section)}</select></label></div>
+        <label>Section<select class="control" data-section>${options(course.sections, section)}</select></label></div>
         <nav class="tabs" aria-label="Class navigation">${nav.map(([id, label]) =>
             `<a href="${href(id)}" ${id === view ? 'aria-current="page"' : ""}>${label}${id === "live" && active ? ' <span class="dot" aria-label="active"></span>' : ""}</a>`).join("")}</nav>
         <p id="workspace-message" class="error" role="status"></p>
@@ -193,7 +193,7 @@ async function render({ focus = false } = {}) {
             }
         }
         if (request !== generation) return;
-        accountBar.innerHTML = account ? `<span>${escape(account.name)}</span><button class="secondary" type="button" id="sign-out">Sign out</button>` : "";
+        accountBar.innerHTML = account ? `<span>${escape(account.name)}</span><button class="button secondary" type="button" id="sign-out">Sign out</button>` : "";
         currentSection = section;
         nextTransition = transition;
     } catch (error) {
