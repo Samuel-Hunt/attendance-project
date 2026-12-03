@@ -10,19 +10,25 @@ If API endpoints added to the server code, please update the document accordingl
 
 ## Endpoints
 
-| Method | Path                                                      | What it does                                | api.js function     |
-|--------|-----------------------------------------------------------|---------------------------------------------|---------------------|
-| GET    | `/students/:id`                                           | Look up a student by UK ID                  | -                   |
-| GET    | `/courses/:course_id/sessions`                            | List a course's sessions, newest first      | `getCourseSessions` |
-| GET    | `/students/:id/records`                                   | List a student's check-ins                  | -                   |
-| GET    | `/records/:reference_code`                                | Look up one check-in by its reference code  | -                   |
-| GET    | `/sessions/:session_id/records`                           | List who checked in to a session            | -                   |
-| POST   | `/students`                                               | Create a student                            | -                   |
-| POST   | `/attendance_sessions`                                    | Open a session (15 seconds by default)      | `createSession`     |
-| POST   | `/attendance_records`                                     | Check a student in                          | -                   |
-| DELETE | `/students/:UK_ID`                                        | Delete a student                            | -                   |
-| DELETE | `/attendance_sessions/:session_serial_id`                 | Delete a session                            | -                   |
-| DELETE | `/attendance_sessions/:session_serial_id/students/:UK_ID` | Delete one student's check-in               | -                   |
+| Method | Path                                                        | What it does                                | api.js function     |
+|--------|-------------------------------------------------------------|---------------------------------------------|---------------------|
+| GET    | `/students/:id`                                             | Look up a student by UK ID                  | -                   |
+| GET    | `/courses/:course_id/sessions`                              | List a course's sessions, newest first      | `getCourseSessions` |
+| GET    | `/students/:id/records`                                     | List a student's check-ins                  | -                   |
+| GET    | `/records/:reference_code`                                  | Look up one check-in by its reference code  | -                   |
+| GET    | `/sessions/:session_id/records`                             | List who checked in to a session            | -                   |
+| GET    | `/'sessions/:session_id`                                    | Look up a specific session                  | -                   |
+| GET    | `/courses/:course_id/sections/:section_number/roster`       | List students in a course and section       | -                   |
+| POST   | `/students`                                                 | Create a student                            | -                   |
+| POST   | `/courses/:course_id/sections/:section_number/roster`       | Add a single student to a course roster     | -                   |
+| POST   | `/courses/:course_id/sections/:section_number/roster/bulk`  | Add an entire roster of students to a course| -                   |
+| POST   | `/attendance_sessions`                                      | Open a session (15 seconds by default)      | `createSession`     |
+| POST   | `/attendance_records`                                       | Check a student in                          | -                   |
+| PATCH  | `/attendance_records/:reference_code`                       | updates students status for override        | -                   |
+| DELETE | `/students/:UK_ID`                                          | Delete a student                            | -                   |
+| DELETE | `/attendance_sessions/:session_id`                          | Delete a session by session_id              | -                   |
+| DELETE | `/courses/:course_id/sections/:section_number/roster/:UK_ID`| removes student from a roster               | -                   |
+| DELETE | `/attendance_records/:reference_code`                       | Delete one student's check-in               | -                   |
 
 ## Frontend functions (api.js)
 
