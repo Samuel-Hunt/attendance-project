@@ -25,6 +25,7 @@ If API endpoints added to the server code, please update the document accordingl
 | POST   | `/attendance_sessions`                                      | Open a session (15 seconds by default)      | `createSession`     |
 | POST   | `/attendance_records`                                       | Check a student in                          | -                   |
 | PATCH  | `/attendance_records/:reference_code`                       | updates students status for override        | -                   |
+| PATCH  | `/courses/:course_id/sections/:section_number`              | allows renaming of courseID and section_num | - 
 | DELETE | `/students/:UK_ID`                                          | Delete a student                            | -                   |
 | DELETE | `/attendance_sessions/:session_id`                          | Delete a session by session_id              | -                   |
 | DELETE | `/courses/:course_id/sections/:section_number/roster/:UK_ID`| removes student from a roster               | -                   |
