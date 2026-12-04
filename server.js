@@ -819,16 +819,150 @@ app.patch('/attendance_records/:reference_code', async (req, res) => {
         });
     }
 })
-app.patch('/courses:course_id/sections/:section_number', async (req, res) => {
- 
+// PATCH route for renaming a course_id and/or section_number across rosters and sessions
+app.patch('/courses/:course_id/sections/:section_number', async (req, res) => {
     try {
         const cleanCourseID = req.params.course_id.replace(/\s+/g, '').toUpperCase();
         const cleanSectionNumber = req.params.section_number.replace(/\s+/g, '');
 
-        const { new_course_id} = req.body || {};
-    }
+        if (!cleanCourseID || cleanCourseID.length > 20) {
+            return res.status(400).json({
+                error: "course_id must be a non-empty string up to 20 characters"
+            });
+        }
+        if (!/^\d{3}$/.test(cleanSectionNumber)) {
+            return res.status(400).json({
+                error: "section_number must be a 3-digit number (e.g., 001)"
+            });
+        }
 
-})
+        const { new_course_id, new_section_number } = req.body || {};
+
+        if (new_course_id === undefined && new_section_number === undefined) {
+            return res.status(400).json({
+                error: "Provide at least one of new_course_id or new_section_number"
+            });
+        }
+
+        // Default to existing values when only one field is supplied
+        let targetCourseID = cleanCourseID;
+        let targetSectionNumber = cleanSectionNumber;
+
+        if (new_course_id !== undefined) {
+            if (typeof new_course_id !== 'string' || !new_course_id.trim()) {
+                return res.status(400).json({
+                    error: "new_course_id must be a non-empty string"
+                });
+            }
+            targetCourseID = new_course_id.replace(/\s+/g, '').toUpperCase();
+            if (targetCourseID.length > 20) {
+                return res.status(400).json({
+                    error: "new_course_id must be up to 20 characters"
+                });
+            }
+        }
+
+        if (new_section_number !== undefined) {
+            if (typeof new_section_number !== 'string' || !new_section_number.trim()) {
+                return res.status(400).json({
+                    error: "new_section_number must be a 3-digit string (e.g., 001)"
+                });
+            }
+            targetSectionNumber = new_section_number.replace(/\s+/g, '');
+            if (!/^\d{3}$/.test(targetSectionNumber)) {
+                return res.status(400).json({
+                    error: "new_section_number must be a 3-digit number (e.g., 001)"
+                });
+            }
+        }
+
+        if (targetCourseID === cleanCourseID && targetSectionNumber === cleanSectionNumber) {
+            return res.status(400).json({
+                error: "New course_id and section_number are identical to the current values"
+            });
+        }
+
+        const client = await pool.connect();
+
+        try {
+            await client.query('BEGIN');
+
+            // Block rename if the target course/section already exists in either table
+            const conflictCheck = await client.query(
+                `SELECT 1 FROM course_rosters WHERE course_id = $1 AND section_number = $2
+                 UNION ALL
+                 SELECT 1 FROM attendance_sessions WHERE course_id = $1 AND section_number = $2
+                 LIMIT 1`,
+                [targetCourseID, targetSectionNumber]
+            );
+
+            if (conflictCheck.rows.length > 0) {
+                await client.query('ROLLBACK');
+                return res.status(409).json({
+                    error: `Target course ${targetCourseID} section ${targetSectionNumber} already exists`
+                });
+            }
+
+            // Update course_rosters and attendance_sessions atomically
+            const rosterUpdate = await client.query(
+                `UPDATE course_rosters
+                 SET course_id = $1, section_number = $2
+                 WHERE course_id = $3 AND section_number = $4`,
+                [targetCourseID, targetSectionNumber, cleanCourseID, cleanSectionNumber]
+            );
+
+            const sessionUpdate = await client.query(
+                `UPDATE attendance_sessions
+                 SET course_id = $1, section_number = $2
+                 WHERE course_id = $3 AND section_number = $4`,
+                [targetCourseID, targetSectionNumber, cleanCourseID, cleanSectionNumber]
+            );
+
+            // 3. If neither table had matching rows, the source course/section doesn't exist
+            if (rosterUpdate.rowCount === 0 && sessionUpdate.rowCount === 0) {
+                await client.query('ROLLBACK');
+                return res.status(404).json({
+                    error: `No roster or sessions found for ${cleanCourseID} section ${cleanSectionNumber}`
+                });
+            }
+
+            await client.query('COMMIT');
+
+            return res.status(200).json({
+                message: "Course section updated successfully",
+                previous: {
+                    course_id: cleanCourseID,
+                    section_number: cleanSectionNumber
+                },
+                current: {
+                    course_id: targetCourseID,
+                    section_number: targetSectionNumber
+                },
+                updated_roster_rows: rosterUpdate.rowCount,
+                updated_session_rows: sessionUpdate.rowCount
+            });
+        } catch (txErr) {
+            await client.query('ROLLBACK');
+
+            if (txErr.code === '23505') {
+                return res.status(409).json({
+                    error: `Target course ${targetCourseID} section ${targetSectionNumber} already exists`
+                });
+            }
+            if (txErr.code === '22001') {
+                return res.status(400).json({
+                    error: "Input exceeds maximum allowed length"
+                });
+            }
+            throw txErr;
+        } finally {
+            client.release();
+        }
+    } catch (err) {
+        console.error(err.message);
+        return res.status(500).json({ error: "Internal server error" });
+    }
+});
 // DELETE routes
 
 // DELETE route for removing a student by UK_ID
