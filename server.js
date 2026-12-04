@@ -278,10 +278,17 @@ app.post('/students', async (req, res) => {
         // if an error occurs with the database or query, catch the error
     } catch (err) {
         if (err.code === '23505') {
-            return res.status(409).json({ error: "A student with this UK_ID or linkblue_id already exists" });
+            return res.status(409).json({
+                error: "A student with this UK_ID or linkblue_id already exists"
+            });
+        }
+        if (err.code === '22001') {
+            return res.status(400).json({
+                error: "One or more fields exceed the maximum allowed length"
+            });
         }
         console.error(err.message);
-        res.status(500).json({ error: "Database connection failed" });
+        res.status(500).json({ error: "Internal server error" });
     }
 });
 
