@@ -52,7 +52,6 @@ The current implementation does not yet provide the complete intended attendance
 - Backend authentication and authorization are not implemented.
 - Canvas integration is not implemented.
 - Most frontend attendance functionality remains simulated rather than connected to the backend API. The Professor Portal's course session-history feature is an exception: it retrieves saved sessions through the backend API.
-- The LinkBlue/reference-code attendance lookup route is present, but its SQL query references a column that does not exist in the `attendance_sessions` table, so the route currently returns a server error.
 
 This guide documents the application as it currently exists and distinguishes implemented functionality from planned features.
 
