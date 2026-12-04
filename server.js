@@ -32,6 +32,7 @@ app.get('/students/:id', async(req,res) => {
         res.json(result.rows[0]);
 
     } catch (err) {
+
         // if an error occurs with the database or query, catch the error
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
@@ -602,7 +603,7 @@ app.post('/attendance_records', async (req, res) => {
 
         if (
             typeof UK_ID !== 'string' || !UK_ID.trim() ||
-            typeof device_id !== 'string' || !device_id.trim() || device_id.trim().length > 30 ||
+          //  typeof device_id !== 'string' || !device_id.trim() || device_id.trim().length > 30 ||
             typeof session_id !== 'string' || !session_id.trim()
         ) {
             return res.status(400).json({
@@ -710,11 +711,11 @@ app.post('/attendance_records', async (req, res) => {
         return res.status(200).json(result.rows[0]);
     } catch (err) {
         if (err.code === '23505') {
-            if (err.constraint === 'unique_device_session') {
+           /* if (err.constraint === 'unique_device_session') {
                 return res.status(409).json({
                     error: "This device has already been used to check in for this session."
                 });
-            }
+            } */
             return res.status(409).json({
                 error: "A conflict occurred while updating this attendance record."
             });
@@ -818,7 +819,16 @@ app.patch('/attendance_records/:reference_code', async (req, res) => {
         });
     }
 })
+app.patch('/courses:course_id/sections/:section_number', async (req, res) => {
+ 
+    try {
+        const cleanCourseID = req.params.course_id.replace(/\s+/g, '').toUpperCase();
+        const cleanSectionNumber = req.params.section_number.replace(/\s+/g, '');
 
+        const { new_course_id} = req.body || {};
+    }
+
+})
 // DELETE routes
 
 // DELETE route for removing a student by UK_ID
@@ -907,6 +917,25 @@ app.delete('/courses/:course_id/sections/:section_number/roster/:UK_ID', async(r
         console.error(err.message);
         res.status(500).json({error: "Database connection failed"});
     }
+});
+
+// catch-all for unmatched routes, returns a JSON instead of the default HTML 404 page
+app.use((req, res) => {
+    res.status(404).json({ 
+        error: `Route ${req.method} ${req.originalUrl} not found` 
+    });
+});
+
+// Global error handler for unexpected errors (oversized payloads, unhandled errors, etc.)
+app.use((err, req, res, next) => {
+    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+        return res.status(400).json({ error: "Invalid JSON payload" });
+    }
+    if (err.type === 'entity.too.large') {
+        return res.status(413).json({ error: "Payload exceeds the 1MB limit" });
+    }
+    console.error(err.message);
+    return res.status(500).json({ error: "Internal server error" });
 });
 
 // Start the server and listen on port 9000
