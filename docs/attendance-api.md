@@ -338,7 +338,6 @@ curl -X DELETE http://localhost:9000/attendance_sessions/7/students/912345678
 These come from reading the code and `init.sql` and need confirming or fixing by the team:
 
 - Most `500` errors say "Database connection failed", even for things like duplicate students or text over the length limits. The two routes that include `details` are easier to debug, but that sends internal database messages to the client, which may not be wanted outside development.
-- Wrong URLs and broken JSON likely return an HTML page instead of JSON(maybe make everything return JSON for frontend handling?)
 - DELETE routes have no login, and they cascade: one request can remove many check-ins.
 - The two session IDs are easy to confuse: `session_id` is text chosen by the frontend, `session_serial_id` is the number the database assigns.
 
