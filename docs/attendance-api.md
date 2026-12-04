@@ -339,9 +339,7 @@ These come from reading the code and `init.sql` and need confirming or fixing by
 
 - Most `500` errors say "Database connection failed", even for things like duplicate students or text over the length limits. The two routes that include `details` are easier to debug, but that sends internal database messages to the client, which may not be wanted outside development.
 - Wrong URLs and broken JSON likely return an HTML page instead of JSON(maybe make everything return JSON for frontend handling?)
-- The lookup routes remove spaces (and the course lookup uppercases), but `POST /students` and `POST /attendance_sessions` save text exactly as sent. A session saved as `cs498` or `CS 498`, or a student whose UK ID contains a space, can never be found.
 - DELETE routes have no login, and they cascade: one request can remove many check-ins.
-- A non-numeric `:session_serial_id` in a DELETE URL returns a `500`.
 - The two session IDs are easy to confuse: `session_id` is text chosen by the frontend, `session_serial_id` is the number the database assigns.
 
 From Al:
