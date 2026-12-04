@@ -75,7 +75,6 @@ app.get('/students/:id/records', async(req,res) => {
                 s.created_at,
                 ar.reference_code,
                 ar.timestamp,
-                ar.device_id,
                 ar.status,
                 ar.notes
             FROM attendance_records ar
@@ -114,6 +113,7 @@ app.get('/records/:reference_code', async(req,res) => {
                 ar.notes,
                 s.course_id,
                 s.created_at,
+                s.section_number,
                 s.expires_at
             FROM attendance_records ar
             JOIN attendance_sessions s ON ar.session_serial_id = s.session_serial_id
@@ -179,6 +179,7 @@ app.get('/sessions/:session_id', async(req,res) => {
         const result = await pool.query(
             `SELECT 
                 course_id,
+                section_number,
                 created_at,
                 expires_at
             FROM attendance_sessions
@@ -567,7 +568,7 @@ app.post('/attendance_sessions', async (req, res) => {
             }
             const referenceCodes = Array.from(codeSet);
 
-            // 4. Bulk pre-populate attendance_records (status defaults to 'Absent', device_id & timestamp to NULL)
+            // 4. Bulk pre-populate attendance_records (status defaults to 'Absent', timestamp to NULL)
             await client.query(
                 `INSERT INTO attendance_records (session_serial_id, student_id, reference_code)
                  SELECT $1, UNNEST($2::int[]), UNNEST($3::varchar[])`,
@@ -606,15 +607,14 @@ app.post('/attendance_sessions', async (req, res) => {
 app.post('/attendance_records', async (req, res) => {
     try {
         // Pull check-in data from the request body
-        const { session_id, UK_ID, device_id, override = false, notes = null } = req.body || {};
+        const { session_id, UK_ID, override = false, notes = null } = req.body || {};
 
         if (
             typeof UK_ID !== 'string' || !UK_ID.trim() ||
-          //  typeof device_id !== 'string' || !device_id.trim() || device_id.trim().length > 30 ||
             typeof session_id !== 'string' || !session_id.trim()
         ) {
             return res.status(400).json({
-                error: "session_id, UK_ID, and device_id are required and must be non-empty strings (device_id max 30 chars)"
+                error: "session_id and UK_ID are required and must be non-empty strings"
             });
         }
 
@@ -633,7 +633,6 @@ app.post('/attendance_records', async (req, res) => {
         // Sanitize inputs to match lookup standards
         const cleanSessionId = session_id.replace(/\s+/g, '');
         const cleanUKID = UK_ID.replace(/\s+/g, '');
-        const cleanDeviceId = device_id.trim();
         const cleanNotes = notes ? notes.trim() || null : null;
 
         // Look up the session's internal session_serial_id; bypass expiration only for override requests
@@ -685,27 +684,16 @@ app.post('/attendance_records', async (req, res) => {
             });
         }
 
-        // Ensure this device has not already been used to check in for this session
-        const deviceCheck = await pool.query(
-            "SELECT 1 FROM attendance_records WHERE session_serial_id = $1 AND device_id = $2",
-            [sessionSerialId, cleanDeviceId]
-        );
-
-        if (deviceCheck.rows.length > 0) {
-            return res.status(409).json({
-                error: "This device has already been used to check in for this session."
-            });
-        }
 
         const newStatus = override ? 'Pending' : 'Present';
 
         // Update the pre-populated attendance record (AND status = 'Absent' guards against simultaneous requests)
         const result = await pool.query(
             `UPDATE attendance_records
-             SET status = $1, device_id = $2, timestamp = CURRENT_TIMESTAMP, notes = $3
-             WHERE session_serial_id = $4 AND student_id = $5 AND status = 'Absent'
+             SET status = $1, timestamp = CURRENT_TIMESTAMP, notes = $2
+             WHERE session_serial_id = $3 AND student_id = $4 AND status = 'Absent'
              RETURNING *`,
-            [newStatus, cleanDeviceId, cleanNotes, sessionSerialId, studentId]
+            [newStatus, cleanNotes, sessionSerialId, studentId]
         );
 
         if (result.rows.length === 0) {
@@ -718,11 +706,6 @@ app.post('/attendance_records', async (req, res) => {
         return res.status(200).json(result.rows[0]);
     } catch (err) {
         if (err.code === '23505') {
-           /* if (err.constraint === 'unique_device_session') {
-                return res.status(409).json({
-                    error: "This device has already been used to check in for this session."
-                });
-            } */
             return res.status(409).json({
                 error: "A conflict occurred while updating this attendance record."
             });
@@ -791,7 +774,7 @@ app.patch('/attendance_records/:reference_code', async (req, res) => {
                 error: `Only 'Pending' records can be reviewed (current status: '${existingCheck.rows[0].status}')`
             });
         }
-        // Approve keeps device_id/timestamp; Reject resets both to NULL to free unique_device_session
+        // Approve keeps timestamp and sets status to Present, Reject clears timestamp and sets status to Absent
         const updateQuery = cleanAction === 'approve'
             ? `UPDATE attendance_records
                SET status = 'Present',
@@ -800,7 +783,6 @@ app.patch('/attendance_records/:reference_code', async (req, res) => {
                RETURNING *`
             : `UPDATE attendance_records
                SET status = 'Absent',
-                   device_id = NULL,
                    timestamp = NULL,
                    notes = COALESCE($1, notes)
                WHERE reference_code = $2 AND status = 'Pending'

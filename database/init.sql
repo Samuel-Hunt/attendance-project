@@ -35,9 +35,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
     student_id INT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
     reference_code VARCHAR(50) UNIQUE NOT NULL,
     status VARCHAR(10) NOT NULL DEFAULT 'Absent' CHECK (status IN ('Absent', 'Pending', 'Present')),
-    device_id VARCHAR(30) DEFAULT NULL,
     timestamp TIMESTAMPTZ DEFAULT NULL,
     notes TEXT DEFAULT NULL,
-    CONSTRAINT unique_student_session UNIQUE (session_serial_id, student_id),
-    CONSTRAINT unique_device_session UNIQUE (session_serial_id, device_id)
+    CONSTRAINT unique_student_session UNIQUE (session_serial_id, student_id)
 );
