@@ -1,3 +1,4 @@
+import { mountRoster, rosterPanel } from "./roster.js";
 import { service, status } from "./service.js";
 
 const app = document.querySelector("#app");
@@ -197,19 +198,17 @@ function workspace(course, section, sessions, view) {
     const upcoming = sessions.filter(session => status(session, now) === "Upcoming").sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
     const past = sessions.filter(session => status(session, now) === "Past").sort((a, b) => Date.parse(b.endedAt || b.expiresAt) - Date.parse(a.endedAt || a.expiresAt));
     const href = name => `#class/${encode(course.id)}/${name}`;
-    const nav = [["overview", "Overview"], ["create", "Create session"], ["upcoming", "Upcoming"], ["history", "History"], ["live", "Live"]];
+    const nav = [["overview", "Overview"], ["roster", "Roster"], ["create", "Create session"], ["upcoming", "Upcoming"], ["history", "History"], ["live", "Live"]];
     const overview = `<div class="overview-grid">
-        <section class="panel"><h2>Quick search</h2><form data-form="lookup">
-            <label>Session ID or student reference ID<input class="control" name="query" required maxlength="100"></label>
-            <button type="submit" class="button secondary">Search</button>${formError}</form><div data-results aria-live="polite"></div>
-        </section>
-        <section class="panel"><h2>Coming up</h2>${upcoming.length
+        <section class="panel"><h2>Current session</h2>${livePanel(active, href)}</section>
+        <section class="panel"><h2>Upcoming session</h2>${upcoming.length
             ? `<h3>${escape(upcoming[0].title)}</h3><p class="muted">${date(upcoming[0].startsAt)}</p>`
             : '<p class="muted">No upcoming sessions for this section.</p>'}
             <a href="${href("upcoming")}">View upcoming sessions →</a></section>
-        </div><section class="panel"><h2>Current session</h2>${livePanel(active, href)}</section>`;
+        </div>`;
     const views = {
         overview,
+        roster: rosterPanel(),
         create: createSessionPage(),
         upcoming: `<section class="panel"><h2>Upcoming sessions</h2>${sessionSearch(course.id)}${sessionList(upcoming, "upcoming", href)}</section>`,
         history: `<section class="panel"><h2>Session history</h2>${sessionSearch(course.id)}${sessionList(past, "history", href)}</section>
@@ -229,8 +228,16 @@ function workspace(course, section, sessions, view) {
             <label>Section<select class="control" data-section>${options(course.sections, section)}</select></label>
             <a class="button secondary" href="${href("edit-class")}">Edit class</a>
         </div></div>
-        <nav class="tabs" aria-label="Class navigation">${nav.map(([id, label]) =>
-            `<a href="${href(id)}" ${id === view ? 'aria-current="page"' : ""}>${label}${id === "live" && active ? ' <span class="dot" aria-label="active"></span>' : ""}</a>`).join("")}</nav>
+        <div class="class-navigation">
+            <nav class="tabs" aria-label="Class navigation">${nav.map(([id, label]) =>
+                `<a href="${href(id)}" ${id === view ? 'aria-current="page"' : ""}>${label}${id === "live" && active ? ' <span class="dot" aria-label="active"></span>' : ""}</a>`).join("")}</nav>
+            <form class="class-search" role="search" aria-label="Quick search" data-form="lookup">
+                <label>Quick search<input class="control" type="search" name="query" placeholder="Session or student reference ID" required maxlength="100"></label>
+                <button type="submit" class="button secondary">Search</button>
+                ${formError}
+            </form>
+            <div class="class-search-results" data-lookup-results aria-live="polite"></div>
+        </div>
         <p id="workspace-message" class="error" role="status"></p>
         ${Object.hasOwn(views, view) ? views[view] : overview}`;
 }
@@ -240,6 +247,7 @@ let nextTransition = Infinity;
 async function render({ focus = false } = {}) {
     const request = ++generation;
     let markup;
+    let roster;
     try {
         const account = await service.account();
         const { page, id, view, sessionId } = route();
@@ -270,6 +278,7 @@ async function render({ focus = false } = {}) {
                     if (state === "Live") transition = Math.min(transition, Date.parse(session.expiresAt));
                 }
                 markup = workspace(course, section, sessions, view);
+                if (view === "roster") roster = { code: course.code, section };
             }
         }
         if (request !== generation) return;
@@ -287,6 +296,7 @@ async function render({ focus = false } = {}) {
         search.value = previousSearch.value;
         filterSessionLists(search);
     }
+    if (roster) mountRoster(app.querySelector("[data-roster]"), roster.code, roster.section);
     if (focus) app.focus();
 }
 
@@ -318,8 +328,9 @@ function required(value, label) {
 }
 
 app.addEventListener("submit", async event => {
-    event.preventDefault();
     const form = event.target;
+    if (!form.dataset.form) return;
+    event.preventDefault();
     const button = form.querySelector("button[type=submit], button");
     const error = form.querySelector("[data-error]");
     const fields = new FormData(form);
@@ -414,7 +425,7 @@ app.addEventListener("submit", async event => {
             }
             case "lookup": {
                 const results = await service.lookup(id, section, required(field("query"), "Search term"));
-                const container = form.parentElement.querySelector("[data-results]");
+                const container = form.parentElement.querySelector("[data-lookup-results]");
                 container.innerHTML = results.map(({ session, records }) => `<article class="lookup-result">
                     <h3>${escape(session.title)} · ${status(session)}</h3><p class="session-id">ID ${escape(session.id)}</p>
                     ${records.map(record => `<p>Reference ${escape(record.referenceId)} · ${date(record.checkedInAt)}</p>`).join("")}</article>`).join("")
@@ -505,7 +516,7 @@ accountBar.addEventListener("click", async event => {
 addEventListener("hashchange", () => render({ focus: true }));
 setInterval(() => {
     const now = Date.now();
-    if (now >= nextTransition && route().view !== "create") {
+    if (now >= nextTransition && !["create", "roster"].includes(route().view)) {
         nextTransition = Infinity;
         render();
     }

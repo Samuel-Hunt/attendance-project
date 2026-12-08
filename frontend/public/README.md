@@ -12,6 +12,8 @@ Sign in, create a class, and create a session. Open the student display from the
 
 For PostgreSQL-backed history, open a class in the Express-served portal and choose **History → Load saved sessions**. Use **Search by session ID** at the top of Upcoming or History to filter sessions.
 
+In the Express-served portal, open a class and choose **Roster**. Select a three-digit section to view, add, or remove its students. CSV imports use `UK_ID,linkblue_id,first_name,last_name` as the header. PostgreSQL stores rosters by course code and section. The standalone HTTP preview cannot access the roster API.
+
 ## Demo sign-in
 
 With `mode` set to `"override"` in `js/auth-config.js`, sign in using the email and password in that file. Set `mode` to `"standard"` or any other value to restore local account creation and sign-in. Reload the portal after changing the mode. The override account has its own class list. The configured credentials are visible in the frontend source and are for local demos.
