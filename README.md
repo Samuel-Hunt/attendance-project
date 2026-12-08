@@ -48,7 +48,6 @@ The backend exposes these capabilities through HTTP API endpoints, while Postgre
 The current implementation does not yet provide the complete intended attendance-verification workflow. In particular:
 
 - Real QR-code generation and verification are not implemented in the backend.
-- Secure device registration and verification are not implemented.
 - Backend authentication and authorization are not implemented.
 - Canvas integration is not implemented.
 - Most frontend attendance functionality remains simulated rather than connected to the backend API. The Professor Portal's course session-history feature is an exception: it retrieves saved sessions through the backend API.
@@ -505,20 +504,15 @@ The student portal provides the interface through which students begin the atten
 Its HTML structure includes:
 
 - A header identifying the AttendMe student portal.
-- A progress indicator showing the intended attendance steps: Student ID, Device Verification, and QR Code Scanning.
+- A progress indicator showing Student ID and QR Code Scanning.
 - A form that allows students to enter their university student ID.
-- A device-verification section.
 - Status and message elements that JavaScript can update as the student progresses through the interface.
 
 The student ID form uses the HTML `<form>` and `<input>` elements to collect user input. JavaScript uses these elements to retrieve and validate the entered student ID.
 
-**Important:** HTML defines the structure and input fields, but it does not independently verify a student's identity, register a device, or record attendance. Those behaviors require application logic, and any security-sensitive verification must be performed by the backend.
+**Important:** HTML defines the structure and input fields, but it does not independently verify a student's identity or record attendance. Those behaviors require application logic, and any security-sensitive verification must be performed by the backend.
 
 The student portal also contains interface sections for the following operations:
-
-**Device Verification**
-
-The device-verification section displays a verification status and provides controls for beginning verification or returning to the previous step. Its current functionality is simulated; it does not perform actual device verification.
 
 **QR Code Scanning**
 
@@ -538,7 +532,7 @@ The frontend uses separate JavaScript files for the professor and student portal
 
 - `frontend/public/js/professor.js` handles professor-side session creation and QR code generation.
 - `frontend/public/js/session-history.js` retrieves saved course sessions from `GET /courses/:course_id/sessions` and displays them on the Professor Portal landing page.
-- `frontend/public/js/student.js` handles student-side input, device-verification simulation, QR scanning, and demonstration attendance results.
+- `frontend/public/js/student.js` handles student-side input, QR scanning, and demonstration attendance results.
 
 JavaScript accesses HTML elements through the DOM (Document Object Model). The DOM represents the HTML document as objects that JavaScript can inspect and modify.
 
@@ -569,15 +563,7 @@ The student-side JavaScript handles submission of the student ID form.
 - Checks that the field is not empty.
 - Uses a regular expression to restrict input to letters, numbers, and hyphens.
 - Displays validation errors when the input is invalid.
-- Advances the interface to the device-verification step when the input passes validation.
-
-###### Device Verification Demonstration
-
-The current implementation simulates device verification using JavaScript's `setTimeout()` function.
-
-After a 1.5-second delay, the application displays a demonstration verification status and advances the student through the workflow.
-
-This is not real device verification. The current implementation does not contact the backend or check whether the device is registered.
+- Opens the QR scanner when the ID passes validation.
 
 ###### QR Code Scanning
 
@@ -606,7 +592,7 @@ The current implementation stores override requests in the browser's `localStora
 
 ###### Frontend and Backend Separation
 
-The frontend JavaScript is responsible for collecting input, controlling the interface, and handling browser-side operations. It must not be treated as the authority for student identity, device registration, or attendance verification.
+The frontend JavaScript is responsible for collecting input, controlling the interface, and handling browser-side operations. It must not be treated as the authority for student identity or attendance verification.
 
 Those security-sensitive operations must be handled and validated by the backend.
 
@@ -614,7 +600,7 @@ Those security-sensitive operations must be handled and validated by the backend
 
 The frontend currently makes one limited API request: the Professor Portal's session-history form retrieves saved course sessions using `GET /courses/:course_id/sessions`. However, the frontend does not yet send session-creation requests, student check-in requests, or attendance-override requests to the backend.
 
-Consequently, the student-facing demonstration does not authenticate students, verify registered devices, validate scanned QR codes against database sessions, or persist attendance records through the student portal. The session information and QR codes generated by `professor.js` remain browser-side demonstration data and are not saved through `POST /attendance_sessions`.
+Consequently, the student-facing demonstration does not authenticate students, validate scanned QR codes against database sessions, or persist attendance records through the student portal. The session information and QR codes generated by `professor.js` remain browser-side demonstration data and are not saved through `POST /attendance_sessions`.
 
 The backend defines separate API operations for student registration, session creation, and attendance records, but the corresponding workflows have not yet been integrated into the frontend.
 
@@ -786,27 +772,16 @@ The database returns the newly created session record, including its generated s
 
 **Recording Student Attendance**
 
-The `POST /attendance_records` endpoint creates an attendance record associating a student with an attendance session.
-
-Its request body contains:
+The `POST /attendance_records` endpoint updates the student's existing attendance record for the session.
 
 ```json
 {
-    "session_serial_id": 2,
-    "UK_ID": "12345678",
-    "device_id": "macbook-air-sam"
+    "session_id": "abc123",
+    "UK_ID": "12345678"
 }
 ```
 
-The backend performs the following operations:
-
-1. Validates that `session_serial_id` is a number.
-2. Checks that `UK_ID` and `device_id` are non-empty strings.
-3. Checks that the specified attendance session exists and has not expired.
-4. Attempts to insert a new record into `attendance_records`, associating the session with the student identified by their UK ID and the supplied device ID.
-5. If the database insert succeeds, the route returns the newly created row. In the current schema, the insert fails because the required `reference_code` value is omitted.
-
-The session expiration check is important because it prevents the backend from accepting an attendance submission for a session that has already expired. However, the current route does not insert the `reference_code` column, even though `database/init.sql` defines `attendance_records.reference_code` as `NOT NULL` with no default value. As a result, a request that passes validation and the session check fails during the database INSERT and returns HTTP `500`. The route currently has no request-body field for supplying the required reference code.
+The server validates the session and enrollment, then updates an Absent record to Present and returns its reference code. An override request includes `"override": true` and can include notes. Overrides may be submitted after the session expires and start as Pending.
 
 ###### Read Operations (GET)
 

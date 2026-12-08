@@ -136,8 +136,7 @@ curl http://localhost:9000/students/912345678/records
   {
     "course_id": "CS498",
     "reference_code": "4A9F2C1B",
-    "timestamp": "2026-11-04T14:00:05.000Z",
-    "device_id": "device-abc-123"
+    "timestamp": "2026-11-04T14:00:05.000Z"
   }
 ]
 ```
@@ -237,27 +236,22 @@ Both IDs are saved exactly as sent. Send `course_id` in uppercase with no spaces
 ### POST /attendance_records
 Check a student in to an open session. The server generates the reference code, so the frontend does not send one.
 
-**Send:** `UK_ID` (text, required), `device_id` (text, required, max 50), and **one** of these to identify the session:
-- `session_serial_id`: a whole **number** (not text), or
-- `session_id`: the session's text ID.
-
-If both are sent, `session_serial_id` is used.
+**Send:** `UK_ID` and the text `session_id`, both required. Set `override` to `true` to request an override and optionally include `notes` (up to 255 characters).
 
 **Request**
 ```sh
 curl -X POST http://localhost:9000/attendance_records \
   -H 'Content-Type: application/json' \
-  -d '{"session_id":"abc123","UK_ID":"912345678","device_id":"device-abc-123"}'
+  -d '{"session_id":"abc123","UK_ID":"912345678"}'
 ```
 
-**Reply:** status `201` and the new check-in record, including the generated `reference_code`.
+**Reply:** status `200` and the updated attendance record, including its `reference_code`.
 ```json
 {
   "record_id": 42,
   "session_serial_id": 7,
   "student_id": 1,
   "reference_code": "4A9F2C1B",
-  "device_id": "device-abc-123",
   "timestamp": "2026-11-04T14:00:05.000Z"
 }
 ```
@@ -266,8 +260,7 @@ Errors, in the order the server checks them:
 
 | Status | When                                                                       |
 |--------|----------------------------------------------------------------------------|
-| `400`  | `UK_ID` or `device_id` missing or empty                                    |
-| `400`  | Neither a whole-number `session_serial_id` nor a text `session_id` was sent |
+| `400`  | `UK_ID` or `session_id` missing or empty                                   |
 | `400`  | The session does not exist or has expired                                  |
 | `404`  | No student has that UK ID                                                  |
 | `409`  | This student already checked in to this session                            |
@@ -321,7 +314,7 @@ curl -X DELETE http://localhost:9000/attendance_sessions/7/students/912345678
 ```json
 {
   "message": "Student check-in removed",
-  "deletedRecord": { "record_id": 42, "session_serial_id": 7, "student_id": 1, "reference_code": "4A9F2C1B", "device_id": "device-abc-123", "timestamp": "2026-11-04T14:00:05.000Z" }
+  "deletedRecord": { "record_id": 42, "session_serial_id": 7, "student_id": 1, "reference_code": "4A9F2C1B", "timestamp": "2026-11-04T14:00:05.000Z" }
 }
 ```
 
@@ -345,7 +338,6 @@ From Al:
 - Only the GET routes and the check-in route clean their input (removing spaces, and uppercasing course and reference codes). The other POST routes and the DELETE routes use text exactly as sent.
 - `GET /sessions/:session_id/records` and `GET /students/:id/records` return `[]` both for "nothing found" and for an unknown ID, so a page cannot tell the two apart.
 - The read routes for check-ins do not return `session_serial_id`, so a page cannot build the "delete one check-in" URL from their replies without another lookup.
-- Nothing stops the same `device_id` from checking in several different students to one session.
 - `reference_code` is not unique in the database, and `GET /records/:reference_code` returns whichever matching row the database finds first. A repeat is very unlikely but possible.
 - ~~Checking in an unknown student may succeed with an empty student reference.~~ Now returns `404`. The database column still allows nulls, but this route no longer produces them (not yet tested).
 - ~~The same student can check in to a session more than once.~~ Blocked by the `unique_student_session` constraint in `init.sql`, returns `409` (not yet tested).

@@ -10,15 +10,6 @@ const errorMessage = document.getElementById("errorMessage");
 
 const formCard = document.querySelector(".form-card");
 
-// Device verification elements
-const nextStep = document.getElementById("nextStep");
-const studentMessage = document.getElementById("studentMessage");
-const backButton = document.getElementById("backButton");
-
-const verifyButton = document.getElementById("verifyButton");
-const verificationStatus =
-    document.getElementById("verificationStatus");
-
 // QR scanner elements
 const qrSection = document.getElementById("qrSection");
 
@@ -26,8 +17,6 @@ const qrSection = document.getElementById("qrSection");
 const steps = document.querySelectorAll(".step");
 
 // Application state
-let demoVerified = false;
-
 let failedScanAttempts = 0;
 
 // Override elements
@@ -77,14 +66,9 @@ studentForm.addEventListener("submit", function(event) {
     // Hide Student ID form
     formCard.classList.add("d-none");
 
-    // Show device verification
-    nextStep.classList.remove("d-none");
-
-    studentMessage.textContent =
-        "Student ID: " + studentId;
-
-    // Update progress
+    qrSection.classList.remove("d-none");
     updateProgress(1);
+    scanButton.focus();
 
 });
 
@@ -101,46 +85,11 @@ function showError(message) {
 
 
 /* =========================================
-   STEP 2: DEVICE VERIFICATION (DEMO)
-========================================= */
-
-verifyButton.addEventListener("click", function() {
-
-    if (demoVerified) return;
-
-    verificationStatus.textContent =
-        "Status: Checking device (demo)...";
-
-    verifyButton.disabled = true;
-
-    // Simulate device verification
-    setTimeout(function() {
-
-        demoVerified = true;
-
-        verificationStatus.textContent =
-            "Status: Demo verification complete";
-
-        verificationStatus.style.color = "green";
-
-        // Automatically open QR scanner screen
-        nextStep.classList.add("d-none");
-
-        qrSection.classList.remove("d-none");
-
-        // Update progress to Step 3
-        updateProgress(2);
-
-    }, 1500);
-
-});
-
-
-/* =========================================
-   STEP 3: QR SCANNER
+   STEP 2: QR SCANNER
 ========================================= */
 
 const scanButton = document.getElementById("scanButton");
+const backButton = document.getElementById("backButton");
 const qrResult = document.getElementById("qrResult");
 
 const attendanceResult =
@@ -329,28 +278,19 @@ function showScanError(message) {
    BACK BUTTON
 ========================================= */
 
-backButton.addEventListener("click", function() {
+backButton.addEventListener("click", async function() {
 
-    // Return to Student ID form
-    nextStep.classList.add("d-none");
+    if (scannerStarting || scanHandled || backButton.disabled) return;
 
+    backButton.disabled = true;
+    await stopCamera();
+    backButton.disabled = false;
+    scanButton.disabled = false;
+    qrResult.textContent = "";
+
+    qrSection.classList.add("d-none");
     formCard.classList.remove("d-none");
-
-    // Reset demo verification
-    demoVerified = false;
-
-    verifyButton.disabled = false;
-
-    verifyButton.textContent =
-        "Verify Device (Demo)";
-
-    verificationStatus.textContent =
-        "Status: Not Verified";
-
-    verificationStatus.style.color = "black";
-
     updateProgress(0);
-
     studentIdInput.focus();
 
 });

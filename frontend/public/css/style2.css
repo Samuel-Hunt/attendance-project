@@ -38,7 +38,7 @@ body {
 
 .progress-steps {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr) 1px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
     align-items: center;
     gap: 0.35rem;
     margin-bottom: 1rem;
@@ -148,7 +148,6 @@ body {
     overflow-wrap: anywhere;
 }
 
-#verificationStatus,
 #successDetails {
     padding: 0.75rem 1rem;
     border-radius: var(--radius-control);
@@ -171,6 +170,13 @@ body {
 #qr-reader video {
     display: block;
     max-width: 100%;
+}
+
+.scanner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
 }
 
 #qrResult:empty {

@@ -48,7 +48,7 @@
         <h1>Record Your Attendance</h1>
 
         <p>
-          Verify your identity and scan your
+          Enter your student ID and scan your
           class QR code to record attendance.
         </p>
       </section>
@@ -62,17 +62,10 @@
           <span>Linkblue ID</span>
         </div>
 
-        <div class="step-line"></div>
+        <div class="step-line" aria-hidden="true"></div>
 
         <div class="step">
           <span class="step-number">2</span>
-          <span>Verify Device</span>
-        </div>
-
-        <div class="step-line"></div>
-
-        <div class="step">
-          <span class="step-number">3</span>
           <span>Scan QR</span>
         </div>
 
@@ -137,47 +130,6 @@
 
       </section>
 
-      <!-- Demo-only next step -->
-
-      <!-- Device Verification -->
-      <section id="nextStep" class="panel next-step d-none">
-
-          <h2>Device Verification</h2>
-
-          <p id="studentMessage"></p>
-
-          <p>
-              Checking if this device is registered
-              with your student account.
-          </p>
-
-          <div id="verificationStatus">
-              Status: Not Verified
-          </div>
-
-          <br>
-
-          <button
-              id="verifyButton"
-              class="btn btn-primary"
-              type="button">
-              Verify Device (Demo)
-          </button>
-
-          <button
-              id="backButton"
-              class="btn btn-secondary"
-              type="button">
-              Back
-          </button>
-
-          <p class="demo-note mt-3">
-              Demo only. This does not verify
-              a real student or device.
-          </p>
-
-      </section>
-
       <!-- QR Scanner -->
       <section id="qrSection" class="panel next-step d-none">
 
@@ -192,12 +144,21 @@
 
           <p id="qrResult"></p>
 
-          <button
-              id="scanButton"
-              type="button"
-              class="btn btn-primary">
-              Scan QR Code
-          </button>
+          <div class="scanner-actions">
+            <button
+                id="scanButton"
+                type="button"
+                class="btn btn-primary">
+                Scan QR Code
+            </button>
+
+            <button
+                id="backButton"
+                class="btn btn-secondary"
+                type="button">
+                Back
+            </button>
+          </div>
 
           <p class="demo-note mt-3">
               Demo scanner. Attendance is not
