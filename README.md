@@ -474,7 +474,7 @@ This rule applies when the browser viewport is 600 pixels wide or narrower.
 
 The professor portal at `/html/` is the entry point for classes, demo attendance sessions, live QR display, and CSV downloads. It uses `app.js` for the portal, `live.js` for the classroom display, and `service.js` for browser-local demo data.
 
-In a class, open **History** and choose **Load saved sessions** to retrieve sessions from the backend by course. The optional text session ID filters the results. Choose **Look up a saved attendance record** in Overview to open the reference lookup.
+In a class, open **History** and choose **Load saved sessions** to retrieve sessions from the backend by course. The **Search by session ID** field at the top of Upcoming and History filters the displayed sessions, including any saved course sessions loaded in History.
 
 ##### Student Portal (`stu_index.html`)
 

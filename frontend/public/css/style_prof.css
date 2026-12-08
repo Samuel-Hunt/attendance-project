@@ -43,6 +43,7 @@ legend { font-weight: 650; padding-inline: .35rem; }
 .error:empty { display: none; }
 .error { margin-block: .25rem; }
 .empty { color: var(--color-muted); background: var(--color-page); border: 1px dashed var(--color-control-border); border-radius: .7rem; padding: 1.15rem; }
+.session-search { max-width: 24rem; margin-bottom: 1rem; }
 .session-list { display: grid; gap: .55rem; }
 .session-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem; border: 1px solid var(--color-border); border-radius: .65rem; padding: 1rem; }
 .session-id { font-size: .83rem; color: var(--color-muted); overflow-wrap: anywhere; }

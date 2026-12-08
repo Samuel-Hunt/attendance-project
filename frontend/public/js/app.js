@@ -148,13 +148,37 @@ function editSessionPage(course, session) {
     </section>`;
 }
 
+function sessionSearch(courseId) {
+    return `<label class="session-search">Search by session ID
+        <input class="control" type="search" data-session-search="${escape(courseId)}" maxlength="50">
+    </label>`;
+}
+
+function filterSessionLists(input) {
+    const query = input.value.trim().toLowerCase();
+    for (const list of app.querySelectorAll("[data-session-list]")) {
+        const rows = list.querySelectorAll("[data-session-id]");
+        let visible = false;
+        for (const row of rows) {
+            row.hidden = !row.dataset.sessionId.toLowerCase().includes(query);
+            if (!row.hidden) visible = true;
+        }
+        const empty = list.querySelector("[data-no-session-matches]");
+        if (empty) empty.hidden = rows.length === 0 || visible;
+    }
+}
+
+app.addEventListener("input", ({ target }) => {
+    if (target.hasAttribute("data-session-search")) filterSessionLists(target);
+});
+
 function sessionList(sessions, view, href) {
-    return `<div class="session-list">${sessions.map(session => `<article class="session-row">
+    return `<div class="session-list" data-session-list>${sessions.map(session => `<article class="session-row" data-session-id="${escape(session.id)}">
         <div><h3>${escape(session.title)}</h3><p class="muted">${date(session.startsAt)} → ${date(session.endedAt || session.expiresAt)}</p>
         <p class="session-id">ID ${escape(session.id)}</p></div>
         <div class="actions"><a class="button secondary" href="${href(`edit-session/${encode(session.id)}`)}">Edit session</a>
         ${view === "history" ? `<button type="button" class="button secondary" data-download="${escape(session.id)}">Download CSV</button>` : ""}</div>
-    </article>`).join("") || `<div class="empty">No ${view === "history" ? "past" : "upcoming"} sessions for this section.</div>`}</div>`;
+    </article>`).join("") || `<div class="empty">No ${view === "history" ? "past" : "upcoming"} sessions for this section.</div>`}<p class="empty" data-no-session-matches role="status" hidden>No sessions match this ID.</p></div>`;
 }
 
 function livePanel(active, href) {
@@ -178,7 +202,6 @@ function workspace(course, section, sessions, view) {
         <section class="panel"><h2>Quick search</h2><form data-form="lookup">
             <label>Session ID or student reference ID<input class="control" name="query" required maxlength="100"></label>
             <button type="submit" class="button secondary">Search</button>${formError}</form><div data-results aria-live="polite"></div>
-            <p class="lookup-result"><a href="./attendance-lookup.html">Look up a saved attendance record</a></p>
         </section>
         <section class="panel"><h2>Coming up</h2>${upcoming.length
             ? `<h3>${escape(upcoming[0].title)}</h3><p class="muted">${date(upcoming[0].startsAt)}</p>`
@@ -188,15 +211,14 @@ function workspace(course, section, sessions, view) {
     const views = {
         overview,
         create: createSessionPage(),
-        upcoming: `<section class="panel"><h2>Upcoming sessions</h2>${sessionList(upcoming, "upcoming", href)}</section>`,
-        history: `<section class="panel"><h2>Session history</h2>${sessionList(past, "history", href)}</section>
+        upcoming: `<section class="panel"><h2>Upcoming sessions</h2>${sessionSearch(course.id)}${sessionList(upcoming, "upcoming", href)}</section>`,
+        history: `<section class="panel"><h2>Session history</h2>${sessionSearch(course.id)}${sessionList(past, "history", href)}</section>
             <section class="panel"><h2>Saved course sessions</h2>
                 <form data-form="saved-sessions" data-course="${escape(course.code)}">
-                    <label>Session ID (optional)<input class="control" name="sessionId" maxlength="50"></label>
                     <button type="submit" class="button secondary">Load saved sessions</button>
                     ${formError}
                 </form>
-                <div data-results aria-live="polite"></div>
+                <div data-results data-session-list aria-live="polite"></div>
             </section>`,
         live: `<section class="panel"><h2>Live session</h2>${livePanel(active, href)}</section>`,
     };
@@ -258,7 +280,13 @@ async function render({ focus = false } = {}) {
         if (request !== generation) return;
         markup = `<p class="error" role="alert">${escape(error.message)}</p>`;
     }
+    const previousSearch = app.querySelector("[data-session-search]");
     app.innerHTML = markup;
+    const search = app.querySelector("[data-session-search]");
+    if (search && previousSearch?.dataset.sessionSearch === search.dataset.sessionSearch) {
+        search.value = previousSearch.value;
+        filterSessionLists(search);
+    }
     if (focus) app.focus();
 }
 
@@ -370,13 +398,14 @@ app.addEventListener("submit", async event => {
                 container.textContent = "Loading saved sessions…";
                 try {
                     const sessions = await api.getCourseSessions(form.dataset.course);
-                    const sessionId = field("sessionId");
-                    const matches = sessions.filter(session => !sessionId || session.session_id === sessionId);
-                    container.innerHTML = matches.map(session => `<article class="lookup-result">
+                    container.innerHTML = sessions.map(session => `<article class="lookup-result" data-session-id="${escape(session.session_id)}">
                         <h3>Session ${escape(session.session_id)}</h3>
                         ${session.section_number ? `<p>Section ${escape(session.section_number)}</p>` : ""}
                         <p class="muted">${date(session.created_at)} → ${date(session.expires_at)}</p>
-                    </article>`).join("") || '<p class="muted">No matching saved sessions for this course.</p>';
+                    </article>`).join("") || '<p class="muted">No saved sessions for this course.</p>';
+                    container.insertAdjacentHTML("beforeend", '<p class="muted" data-no-session-matches hidden>No saved sessions match this ID.</p>');
+                    const search = app.querySelector("[data-session-search]");
+                    if (container.isConnected && search) filterSessionLists(search);
                 } catch {
                     container.textContent = "";
                     throw new Error("Could not load saved sessions. Check the AttendMe server and try again.");
