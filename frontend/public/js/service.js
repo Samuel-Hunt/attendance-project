@@ -58,6 +58,25 @@ function ownedClass(data, classId) {
     return course;
 }
 
+function hasClassConflict(data, { id, owner, code, year, semester }) {
+    return data.classes.some(course => course.id !== id && course.owner === owner &&
+        same(course.code, code) && course.year === year && course.semester === semester);
+}
+
+function validateSessionWindow(data, course, { id, section, startsAt, expiresAt }) {
+    const start = Date.parse(startsAt);
+    const end = Date.parse(expiresAt);
+    if (!course.sections.includes(section)) throw new Error("Choose a class section.");
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end <= Date.now()) {
+        throw new Error("Expiration must be in the future and after activation.");
+    }
+    if (data.sessions.some(session => session.id !== id && session.classId === course.id &&
+        session.section === section && !session.endedAt &&
+        start < Date.parse(session.expiresAt) && end > Date.parse(session.startsAt))) {
+        throw new Error("Another session overlaps this time for the selected section.");
+    }
+}
+
 function csvCell(value) {
     let text = String(value ?? "");
     if (/^\s*[=+@-]|^[\t\r]/.test(text)) text = "'" + text;
@@ -114,7 +133,7 @@ export const service = {
         const data = read();
         const owner = signedInAccount(data)?.id;
         if (!owner) throw new Error("Sign in to create a class.");
-        if (data.classes.some(course => course.owner === owner && same(course.code, code) && course.year === year && course.semester === semester)) {
+        if (hasClassConflict(data, { owner, code, year, semester })) {
             throw new Error("This course code already exists for that term.");
         }
         const course = { id: crypto.randomUUID(), owner, code, name, semester, year, sections };
@@ -123,30 +142,66 @@ export const service = {
         return course;
     },
 
+    async updateClass(classId, { name, code, semester, year, sectionChanges, additions }) {
+        const data = read();
+        const course = ownedClass(data, classId);
+        if (sectionChanges.size !== course.sections.length ||
+            course.sections.some(section => !sectionChanges.has(section))) {
+            throw new Error("The section list changed. Reopen the class editor and try again.");
+        }
+        const sections = [...sectionChanges.values(), ...additions].filter(Boolean);
+        if (!sections.length) throw new Error("Enter at least one section.");
+        if (new Set(sections).size !== sections.length) throw new Error("Each section must have a unique ID.");
+        if (hasClassConflict(data, { ...course, code, year, semester })) {
+            throw new Error("This course code already exists for that term.");
+        }
+        const sessions = data.sessions.filter(session => session.classId === classId);
+        if (sessions.some(session => !sectionChanges.get(session.section))) {
+            throw new Error("A section with sessions must keep a section ID.");
+        }
+
+        for (const session of sessions) session.section = sectionChanges.get(session.section);
+        Object.assign(course, { name, code, semester, year, sections });
+        save(data);
+        return course;
+    },
+
     async sessions(classId, section) {
         const data = read();
         ownedClass(data, classId);
-        return data.sessions.filter(session => session.classId === classId && session.section === section);
+        return data.sessions.filter(session => session.classId === classId && (section === undefined || session.section === section));
     },
 
     async createSession({ classId, section, title, startsAt, expiresAt }) {
         const data = read();
         const course = ownedClass(data, classId);
-        const start = Date.parse(startsAt);
-        const end = Date.parse(expiresAt);
-        if (!course.sections.includes(section)) throw new Error("Choose a class section.");
-        if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end <= Date.now()) {
-            throw new Error("Expiration must be in the future and after activation.");
-        }
-        if (data.sessions.some(session => session.classId === classId && session.section === section &&
-            !session.endedAt && start < Date.parse(session.expiresAt) && end > Date.parse(session.startsAt))) {
-            throw new Error("Another session overlaps this time for the selected section.");
-        }
+        validateSessionWindow(data, course, { section, startsAt, expiresAt });
         const session = {
             id: newSessionId(data.sessions), displayId: crypto.randomUUID(), classId, section,
             title, startsAt, expiresAt, endedAt: null, records: [],
         };
         data.sessions.push(session);
+        save(data);
+        return session;
+    },
+
+    async updateSession(classId, sessionId, { title, schedule }) {
+        const data = read();
+        const course = ownedClass(data, classId);
+        const session = data.sessions.find(item => item.classId === classId && item.id === sessionId);
+        if (!session) throw new Error("This session is unavailable.");
+
+        if (schedule) {
+            if (status(session) !== "Upcoming") {
+                throw new Error("This session has started. Reopen the editor to change its name.");
+            }
+            if (!(Date.parse(schedule.startsAt) > Date.now())) {
+                throw new Error("Activation must be in the future.");
+            }
+            validateSessionWindow(data, course, { id: session.id, ...schedule });
+            Object.assign(session, schedule);
+        }
+        session.title = title;
         save(data);
         return session;
     },

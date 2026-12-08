@@ -19,8 +19,8 @@ function options(values, selected) {
 }
 
 function route() {
-    const [page, id, view] = location.hash.slice(1).split("/");
-    return { page, id, view: view || "overview" };
+    const [page, id, view, sessionId] = location.hash.slice(1).split("/");
+    return { page, id, view: view || "overview", sessionId };
 }
 
 function navigate(hash) {
@@ -75,16 +75,26 @@ function classList(courses) {
         </a>`).join("") || `<div class="empty">${courses.length ? "No classes match these filters." : "Your classes will appear here after you create one."}</div>`}</div>`;
 }
 
-function createClassPage() {
-    return `<a class="back" href="#classes">← My classes</a><section class="panel form-panel">
-        <h1>Create a class</h1>
-        <form data-form="class">
-            <div class="field-grid"><label>Course code<input class="control" name="code" placeholder="Course ID" required maxlength="24"></label>
-            <label>Class name<input class="control" name="name" required maxlength="100"></label>
-            <label>Semester<select class="control" name="semester" required>${options(semesters, "Fall")}</select></label>
-            <label>Year<input class="control" name="year" type="number" min="1900" max="9999" value="${new Date().getFullYear()}" required></label></div>
-            <label>Sections<input class="control" name="sections" placeholder="001, 002" required maxlength="200"><small>Separate section IDs with commas.</small></label>
-            ${formError}<div class="actions"><button class="button">Create class</button><a class="button secondary" href="#classes">Cancel</a></div>
+function classForm(course) {
+    const back = course ? `#class/${encode(course.id)}` : "#classes";
+    const heading = course ? "Edit class" : "Create a class";
+    const submit = course ? "Save changes" : "Create class";
+    const existingSections = course ? `<fieldset><legend>Existing sections</legend>
+        <div class="field-grid">${course.sections.map((section, index) => `<label>Section ${escape(section)}
+            <input class="control" name="section-${index}" data-original-section="${escape(section)}" value="${escape(section)}" maxlength="200">
+        </label>`).join("")}</div>
+        <small>Rename a section to update its sessions. Clear a section ID to remove an empty section.</small>
+    </fieldset>` : "";
+    return `<a class="back" href="${back}">← ${course ? "Class overview" : "My classes"}</a><section class="panel form-panel">
+        <h1>${heading}</h1>
+        <form data-form="${course ? "edit-class" : "class"}">
+            <div class="field-grid"><label>Course code<input class="control" name="code" value="${escape(course?.code)}" placeholder="Course ID" required maxlength="24"></label>
+            <label>Class name<input class="control" name="name" value="${escape(course?.name)}" required maxlength="100"></label>
+            <label>Semester<select class="control" name="semester" required>${options(semesters, course?.semester || "Fall")}</select></label>
+            <label>Year<input class="control" name="year" type="number" min="1900" max="9999" value="${escape(course?.year ?? new Date().getFullYear())}" required></label></div>
+            ${existingSections}
+            <label>${course ? "Add sections" : "Sections"}<input class="control" name="sections" placeholder="001, 002" ${course ? "" : "required"} maxlength="200"><small>Separate section IDs with commas.</small></label>
+            ${formError}<div class="actions"><button class="button">${submit}</button><a class="button secondary" href="${back}">Cancel</a></div>
         </form>
     </section>`;
 }
@@ -113,20 +123,47 @@ function createSessionPage() {
     </section>`;
 }
 
-function sessionList(sessions, view) {
+function sessionView(session) {
+    const state = status(session);
+    return state === "Upcoming" ? "upcoming" : state === "Live" ? "live" : "history";
+}
+
+function localDateTime(value) {
+    const time = new Date(value);
+    return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, -1);
+}
+
+function editSessionPage(course, session) {
+    const back = `#class/${encode(course.id)}/${sessionView(session)}`;
+    return `<a class="back" href="${back}">← Sessions</a><section class="panel form-panel"><h1>Edit session</h1>
+        <form data-form="edit-session">
+            <label>Session name<input class="control" name="title" value="${escape(session.title)}" required maxlength="100"></label>
+            ${status(session) === "Upcoming" ? `<div class="field-grid">
+                <label>Section<select class="control" name="sessionSection">${options(course.sections, session.section)}</select></label>
+                <label>Activation date and time<input class="control" name="startAt" type="datetime-local" step="0.001" value="${localDateTime(session.startsAt)}" required></label>
+                <label>Expiration date and time<input class="control" name="expireAt" type="datetime-local" step="0.001" value="${localDateTime(session.expiresAt)}" required></label>
+            </div><small class="muted">Dates and times use your browser’s time zone.</small>` : ""}
+            ${formError}<div class="actions"><button class="button">Save changes</button><a class="button secondary" href="${back}">Cancel</a></div>
+        </form>
+    </section>`;
+}
+
+function sessionList(sessions, view, href) {
     return `<div class="session-list">${sessions.map(session => `<article class="session-row">
         <div><h3>${escape(session.title)}</h3><p class="muted">${date(session.startsAt)} → ${date(session.endedAt || session.expiresAt)}</p>
         <p class="session-id">ID ${escape(session.id)}</p></div>
-        ${view === "history" ? `<button type="button" class="button secondary" data-download="${escape(session.id)}">Download CSV</button>` : ""}
+        <div class="actions"><a class="button secondary" href="${href(`edit-session/${encode(session.id)}`)}">Edit session</a>
+        ${view === "history" ? `<button type="button" class="button secondary" data-download="${escape(session.id)}">Download CSV</button>` : ""}</div>
     </article>`).join("") || `<div class="empty">No ${view === "history" ? "past" : "upcoming"} sessions for this section.</div>`}</div>`;
 }
 
-function livePanel(active) {
+function livePanel(active, href) {
     if (!active) return '<div class="empty">No active session for this section.</div>';
     return `<article class="session-row"><div><span class="pill live" data-countdown="${escape(active.expiresAt)}">Live</span>
         <h3>${escape(active.title)}</h3><p class="muted">Closes ${date(active.expiresAt)}</p>
         <p class="session-id">ID ${escape(active.id)}</p></div>
-        <div class="actions"><button class="button" type="button" data-display="${escape(active.displayId)}">Open QR display</button>
+        <div class="actions"><a class="button secondary" href="${href(`edit-session/${encode(active.id)}`)}">Edit session</a>
+        <button class="button" type="button" data-display="${escape(active.displayId)}">Open QR display</button>
         <button type="button" class="button secondary danger" data-end="${escape(active.id)}">End session</button></div></article>`;
 }
 
@@ -147,12 +184,12 @@ function workspace(course, section, sessions, view) {
             ? `<h3>${escape(upcoming[0].title)}</h3><p class="muted">${date(upcoming[0].startsAt)}</p>`
             : '<p class="muted">No upcoming sessions for this section.</p>'}
             <a href="${href("upcoming")}">View upcoming sessions →</a></section>
-        </div><section class="panel"><h2>Current session</h2>${livePanel(active)}</section>`;
+        </div><section class="panel"><h2>Current session</h2>${livePanel(active, href)}</section>`;
     const views = {
         overview,
         create: createSessionPage(),
-        upcoming: `<section class="panel"><h2>Upcoming sessions</h2>${sessionList(upcoming, "upcoming")}</section>`,
-        history: `<section class="panel"><h2>Session history</h2>${sessionList(past, "history")}</section>
+        upcoming: `<section class="panel"><h2>Upcoming sessions</h2>${sessionList(upcoming, "upcoming", href)}</section>`,
+        history: `<section class="panel"><h2>Session history</h2>${sessionList(past, "history", href)}</section>
             <section class="panel"><h2>Saved course sessions</h2>
                 <form data-form="saved-sessions" data-course="${escape(course.code)}">
                     <label>Session ID (optional)<input class="control" name="sessionId" maxlength="50"></label>
@@ -161,12 +198,15 @@ function workspace(course, section, sessions, view) {
                 </form>
                 <div data-results aria-live="polite"></div>
             </section>`,
-        live: `<section class="panel"><h2>Live session</h2>${livePanel(active)}</section>`,
+        live: `<section class="panel"><h2>Live session</h2>${livePanel(active, href)}</section>`,
     };
     return `<a class="back" href="#classes">← My classes</a>
         <div class="heading"><div><p class="eyebrow">${escape(course.semester)} ${escape(course.year)}</p>
         <h1>${escape(course.code)}</h1><p class="muted">${escape(course.name)}</p></div>
-        <label>Section<select class="control" data-section>${options(course.sections, section)}</select></label></div>
+        <div class="actions">
+            <label>Section<select class="control" data-section>${options(course.sections, section)}</select></label>
+            <a class="button secondary" href="${href("edit-class")}">Edit class</a>
+        </div></div>
         <nav class="tabs" aria-label="Class navigation">${nav.map(([id, label]) =>
             `<a href="${href(id)}" ${id === view ? 'aria-current="page"' : ""}>${label}${id === "live" && active ? ' <span class="dot" aria-label="active"></span>' : ""}</a>`).join("")}</nav>
         <p id="workspace-message" class="error" role="status"></p>
@@ -180,17 +220,26 @@ async function render({ focus = false } = {}) {
     let markup;
     try {
         const account = await service.account();
-        const { page, id, view } = route();
+        const { page, id, view, sessionId } = route();
         let transition = Infinity;
         let section;
         if (!account) markup = authPage(page === "signup");
-        else if (page === "new-class") markup = createClassPage();
+        else if (page === "new-class") markup = classForm();
         else {
             const courses = await service.classes();
             const course = page === "class" && courses.find(item => item.id === id);
             if (!course) markup = classList(courses);
-            else {
-                section = sections.get(id) || course.sections[0];
+            else if (view === "edit-class") markup = classForm(course);
+            else if (view === "edit-session") {
+                const session = (await service.sessions(id)).find(item => item.id === sessionId);
+                if (!session) throw new Error("This session is unavailable.");
+                section = session.section;
+                if (request !== generation) return;
+                sections.set(id, section);
+                markup = editSessionPage(course, session);
+            } else {
+                const selected = sections.get(id);
+                section = course.sections.includes(selected) ? selected : course.sections[0];
                 const sessions = await service.sessions(id, section);
                 const now = Date.now();
                 for (const session of sessions) {
@@ -247,7 +296,7 @@ app.addEventListener("submit", async event => {
     const error = form.querySelector("[data-error]");
     const fields = new FormData(form);
     const field = name => String(fields.get(name) ?? "").trim();
-    const { id } = route();
+    const { id, sessionId } = route();
     const section = currentSection;
     button.disabled = true;
     error.textContent = "";
@@ -261,14 +310,39 @@ app.addEventListener("submit", async event => {
                 await service.signUp({ name: required(field("name"), "Name"), email: field("email"), password: fields.get("password") });
                 navigate("#classes");
                 break;
-            case "class": {
-                const sectionIds = [...new Set(field("sections").split(",").map(value => value.trim()).filter(Boolean))];
-                if (!sectionIds.length) throw new Error("Enter at least one section.");
-                const course = await service.createClass({
+            case "class":
+            case "edit-class": {
+                const details = {
                     name: required(field("name"), "Class name"), code: required(field("code"), "Course code").toUpperCase(),
-                    semester: field("semester"), year: Number(field("year")), sections: sectionIds,
-                });
+                    semester: field("semester"), year: Number(field("year")),
+                };
+                const additions = [...new Set(field("sections").split(",").map(value => value.trim()).filter(Boolean))];
+                let course;
+                if (form.dataset.form === "edit-class") {
+                    const sectionChanges = new Map([...form.querySelectorAll("[data-original-section]")]
+                        .map(input => [input.dataset.originalSection, field(input.name)]));
+                    course = await service.updateClass(id, { ...details, sectionChanges, additions });
+                    const selected = sectionChanges.get(sections.get(id));
+                    if (selected) sections.set(id, selected);
+                    else sections.delete(id);
+                } else {
+                    if (!additions.length) throw new Error("Enter at least one section.");
+                    course = await service.createClass({ ...details, sections: additions });
+                }
                 navigate(`#class/${encode(course.id)}`);
+                break;
+            }
+            case "edit-session": {
+                const schedule = fields.has("startAt") ? {
+                    section: field("sessionSection"),
+                    startsAt: new Date(field("startAt")).toISOString(),
+                    expiresAt: new Date(field("expireAt")).toISOString(),
+                } : undefined;
+                const session = await service.updateSession(id, sessionId, {
+                    title: required(field("title"), "Session name"), schedule,
+                });
+                sections.set(id, session.section);
+                navigate(`#class/${encode(id)}/${sessionView(session)}`);
                 break;
             }
             case "session": {
