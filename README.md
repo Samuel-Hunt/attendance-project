@@ -377,14 +377,14 @@ Bootstrap is loaded from a Content Delivery Network (CDN), providing prebuilt CS
 The application also loads its own stylesheets and JavaScript files. For example, the professor pages reference:
 
 ```html
-<link rel="stylesheet" href="../css/style1.css">
+<link rel="stylesheet" href="../css/style_prof_legacy.css">
 <script src="../js/professor.js"></script>
 ```
 
 The student portal uses its own stylesheet and JavaScript:
 
 ```html
-<link rel="stylesheet" href="../css/style2.css">
+<link rel="stylesheet" href="../css/style_stu.css">
 <script src="../js/student.js"></script>
 ```
 
@@ -435,15 +435,17 @@ The frontend uses separate custom stylesheets for the professor and student port
 
 | HTML Page | Custom Stylesheet |
 |---|---|
-| `legacy-professor.html` | `/css/style1.css` |
-| `create_sess.html` | `/css/style1.css` |
-| `active_sess.html` | `/css/style1.css` |
-| `stu_index.html` | `/css/style2.css` |
+| `index.html` | `/css/style_prof.css` |
+| `live.html` | `/css/style_prof.css` |
+| `legacy-professor.html` | `/css/style_prof_legacy.css` |
+| `create_sess.html` | `/css/style_prof_legacy.css` |
+| `active_sess.html` | `/css/style_prof_legacy.css` |
+| `stu_index.html` | `/css/style_stu.css` |
 
 Stylesheets are loaded through HTML `<link>` elements. For example:
 
 ```html
-<link rel="stylesheet" href="../css/style1.css">
+<link rel="stylesheet" href="../css/style_prof_legacy.css">
 ```
 
 The browser requests the referenced stylesheet relative to the HTML document's location.
@@ -458,7 +460,7 @@ A CSS rule can then define the appearance of those elements through declarations
 
 ###### Responsive Design
 
-The student portal stylesheet (`/css/style2.css`) includes media queries to adapt the interface to different screen sizes.
+The student portal stylesheet (`/css/style_stu.css`) includes media queries to adapt the interface to different screen sizes.
 
 For example:
 
@@ -495,7 +497,7 @@ The professor-side functionality is implemented in `professor.js`, which handles
 
 The earlier Professor Portal landing page (`legacy-professor.html`) also includes a **Course Session History** form. Its `session-history.js` script sends a browser `fetch()` request to `GET /courses/:course_id/sessions` and displays the saved sessions returned by the backend. This is the current frontend's limited use of the API. The optional session filter currently converts the entered value to a number, while the database's `session_id` column is a string; consequently, filtering by a numeric value may not match the returned string session IDs.
 
-The professor portal uses `/css/style1.css` for its custom styling. Bootstrap and Bootstrap Icons are loaded from external CDNs where referenced by the HTML pages.
+The main professor portal uses `/css/style_prof.css`. The earlier professor pages use `/css/style_prof_legacy.css`. Bootstrap and Bootstrap Icons are loaded from external CDNs where referenced by the HTML pages.
 
 ##### Student Portal (`stu_index.html`)
 
