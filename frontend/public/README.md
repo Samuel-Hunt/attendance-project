@@ -10,6 +10,8 @@ Open [the local professor portal](http://127.0.0.1:8080/html/). The existing Exp
 
 Sign in, create a class, and create a session. Open the student display from the Live view. In the same browser profile, use **Open demo check-in** to obtain a sample student reference. Search for that reference from Overview, then end the session and download its CSV from History. The live display loads QRCode.js from the same CDN used by the existing portal and offers a check-in link if QRCode.js cannot load.
 
+For PostgreSQL-backed history, open a class in the Express-served portal and choose **History → Load saved sessions**. Overview links to the saved attendance reference lookup.
+
 ## Demo sign-in
 
 With `mode` set to `"override"` in `js/auth-config.js`, sign in using the email and password in that file. Set `mode` to `"standard"` or any other value to restore local account creation and sign-in. Reload the portal after changing the mode. The override account has its own class list. The configured credentials are visible in the frontend source and are for local demos.

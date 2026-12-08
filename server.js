@@ -14,11 +14,15 @@ app.use(express.static(path.join(__dirname, 'frontend', 'public')));  // Change 
 
 
 // Keep existing page links working while serving HTML from the html directory.
-app.get(['/', '/index.html'], (req, res) => {
+app.get([
+    '/', '/index.html',
+    '/legacy-professor.html', '/create_sess.html', '/active_sess.html', '/qr-test.html',
+    '/html/legacy-professor.html', '/html/create_sess.html', '/html/active_sess.html', '/html/qr-test.html',
+], (req, res) => {
     res.redirect('/html/' + req.originalUrl.slice(req.path.length));
 });
 
-for (const page of ['active_sess.html', 'attendance-lookup.html', 'create_sess.html', 'qr-test.html', 'stu_index.html']) {
+for (const page of ['attendance-lookup.html', 'stu_index.html']) {
     app.get('/' + page, (req, res) => {
         res.redirect('/html/' + page + req.originalUrl.slice(req.path.length));
     });

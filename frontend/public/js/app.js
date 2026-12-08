@@ -141,6 +141,7 @@ function workspace(course, section, sessions, view) {
         <section class="panel"><h2>Quick search</h2><form data-form="lookup">
             <label>Session ID or student reference ID<input class="control" name="query" required maxlength="100"></label>
             <button type="submit" class="button secondary">Search</button>${formError}</form><div data-results aria-live="polite"></div>
+            <p class="lookup-result"><a href="./attendance-lookup.html">Look up a saved attendance record</a></p>
         </section>
         <section class="panel"><h2>Coming up</h2>${upcoming.length
             ? `<h3>${escape(upcoming[0].title)}</h3><p class="muted">${date(upcoming[0].startsAt)}</p>`
@@ -151,7 +152,15 @@ function workspace(course, section, sessions, view) {
         overview,
         create: createSessionPage(),
         upcoming: `<section class="panel"><h2>Upcoming sessions</h2>${sessionList(upcoming, "upcoming")}</section>`,
-        history: `<section class="panel"><h2>Session history</h2>${sessionList(past, "history")}</section>`,
+        history: `<section class="panel"><h2>Session history</h2>${sessionList(past, "history")}</section>
+            <section class="panel"><h2>Saved course sessions</h2>
+                <form data-form="saved-sessions" data-course="${escape(course.code)}">
+                    <label>Session ID (optional)<input class="control" name="sessionId" maxlength="50"></label>
+                    <button type="submit" class="button secondary">Load saved sessions</button>
+                    ${formError}
+                </form>
+                <div data-results aria-live="polite"></div>
+            </section>`,
         live: `<section class="panel"><h2>Live session</h2>${livePanel(active)}</section>`,
     };
     return `<a class="back" href="#classes">← My classes</a>
@@ -280,6 +289,24 @@ app.addEventListener("submit", async event => {
                 const live = status(session) === "Live";
                 navigate(`#class/${encode(id)}/${live ? "live" : "upcoming"}`);
                 if (live) promptDisplay(session.displayId);
+                break;
+            }
+            case "saved-sessions": {
+                const container = form.parentElement.querySelector("[data-results]");
+                container.textContent = "Loading saved sessions…";
+                try {
+                    const sessions = await api.getCourseSessions(form.dataset.course);
+                    const sessionId = field("sessionId");
+                    const matches = sessions.filter(session => !sessionId || session.session_id === sessionId);
+                    container.innerHTML = matches.map(session => `<article class="lookup-result">
+                        <h3>Session ${escape(session.session_id)}</h3>
+                        ${session.section_number ? `<p>Section ${escape(session.section_number)}</p>` : ""}
+                        <p class="muted">${date(session.created_at)} → ${date(session.expires_at)}</p>
+                    </article>`).join("") || '<p class="muted">No matching saved sessions for this course.</p>';
+                } catch {
+                    container.textContent = "";
+                    throw new Error("Could not load saved sessions. Check the AttendMe server and try again.");
+                }
                 break;
             }
             case "lookup": {

@@ -319,7 +319,7 @@ AttendMe uses a three-tier architecture consisting of a frontend, backend, and d
 
 The frontend and backend are hosted by the same Node.js application. When a user visits the application, their browser sends an HTTP request to the Express server, which serves the appropriate HTML, CSS, and JavaScript files. The browser then executes the frontend JavaScript locally.
 
-The frontend has limited integration with the backend API. The Professor Portal's course session-history form uses `session-history.js` to send a request to `GET /courses/:course_id/sessions` and display saved sessions. The other professor-side session creation and QR-code operations, as well as the student-side attendance workflow, currently operate independently using browser-side JavaScript and do not submit attendance data to the backend. The remaining backend API routes can be tested separately using an HTTP client such as `curl` or the VS Code REST Client. Some examples in the repository's `requests.rest` file are stale and should be checked against the current route definitions.
+The frontend has limited integration with the backend API. The Professor Portal's History tab uses `api.js` to send a request to `GET /courses/:course_id/sessions` and display saved sessions. The other professor-side session creation and QR-code operations, as well as the student-side attendance workflow, currently operate independently using browser-side JavaScript and do not submit attendance data to the backend. The remaining backend API routes can be tested separately using an HTTP client such as `curl` or the VS Code REST Client. Some examples in the repository's `requests.rest` file are stale and should be checked against the current route definitions.
 
 The backend communicates with PostgreSQL to execute SQL queries and retrieve or modify application data.
 
@@ -353,13 +353,12 @@ The frontend contains separate pages for the professor and student portals:
 
 | HTML Page | Purpose |
 |---|---|
-| `index.html` | Main Professor Portal |
-| `legacy-professor.html` | Earlier professor landing page with session creation and history |
-| `create_sess.html` | Professor session creation form |
-| `active_sess.html` | Displays an active professor session and its QR code |
+| `index.html` | Professor portal |
+| `live.html` | Professor QR display and demo check-in |
+| `attendance-lookup.html` | Saved attendance reference lookup |
 | `stu_index.html` | Student Portal landing page and attendance workflow |
 
-Express redirects the root URL to `/html/`, which serves the main Professor Portal. The earlier portal is available at `/html/legacy-professor.html`. Use an HTTP server to preview the pages so browser modules load. The pages reference CSS, JavaScript, and images relative to the html directory.
+Express redirects the root URL to `/html/`, which serves the main Professor Portal. Use an HTTP server to preview the pages so browser modules load. The pages reference CSS, JavaScript, and images relative to the html directory.
 
 The HTML documents contain the following major elements:
 
@@ -377,8 +376,8 @@ Bootstrap is loaded from a Content Delivery Network (CDN), providing prebuilt CS
 The application also loads its own stylesheets and JavaScript files. For example, the professor pages reference:
 
 ```html
-<link rel="stylesheet" href="../css/style_prof_legacy.css">
-<script src="../js/professor.js"></script>
+<link rel="stylesheet" href="../css/style_prof.css">
+<script type="module" src="../js/app.js"></script>
 ```
 
 The student portal uses its own stylesheet and JavaScript:
@@ -399,9 +398,9 @@ Additional external JavaScript libraries provide QR code functionality:
 
 HTML elements can trigger JavaScript functions through event attributes or JavaScript event listeners.
 
-For example, the professor landing page contains a prominent call-to-action labeled **Create attendance sessions and generate QR codes for your students**. This element links to `create_sess.html`, where the professor can enter session information.
+The professor portal opens the Create Session form within the selected class.
 
-JavaScript then handles the session creation workflow and navigation to the active session page.
+JavaScript opens the live view for an active session and offers to launch the classroom display.
 
 This demonstrates how HTML provides the page structure and navigation while JavaScript implements interactive functionality.
 
@@ -437,15 +436,12 @@ The frontend uses separate custom stylesheets for the professor and student port
 |---|---|
 | `index.html` | `/css/style_prof.css` |
 | `live.html` | `/css/style_prof.css` |
-| `legacy-professor.html` | `/css/style_prof_legacy.css` |
-| `create_sess.html` | `/css/style_prof_legacy.css` |
-| `active_sess.html` | `/css/style_prof_legacy.css` |
 | `stu_index.html` | `/css/style_stu.css` |
 
 Stylesheets are loaded through HTML `<link>` elements. For example:
 
 ```html
-<link rel="stylesheet" href="../css/style_prof_legacy.css">
+<link rel="stylesheet" href="../css/style_prof.css">
 ```
 
 The browser requests the referenced stylesheet relative to the HTML document's location.
@@ -476,28 +472,9 @@ This rule applies when the browser viewport is 600 pixels wide or narrower.
 
 ##### Professor Portal
 
-The professor portal allows instructors to create demonstration attendance sessions and generate QR codes for students. The landing page also provides a course session-history feature that retrieves saved sessions from the backend.
+The professor portal at `/html/` is the entry point for classes, demo attendance sessions, live QR display, and CSV downloads. It uses `app.js` for the portal, `live.js` for the classroom display, and `service.js` for browser-local demo data.
 
-It consists of three primary pages:
-
-- `legacy-professor.html` — Earlier Professor Portal landing page. Provides access to attendance session creation.
-- `create_sess.html` — Session creation form. Collects the class name, course number, section number, and session date.
-- `active_sess.html` — Active session page. Displays session information, a shareable student portal link, and a dynamically refreshed QR code.
-
-The professor-side functionality is implemented in `professor.js`, which handles:
-
-- Collecting and validating session information entered through the session creation form.
-- Generating a demonstration session ID and storing session information in the browser's `sessionStorage`.
-- Navigating to the active session page and displaying the saved session information.
-- Generating a student portal URL containing the session information as URL query parameters.
-- Copying the student portal link to the clipboard.
-- Generating QR codes containing session information, a randomly generated token, and a timestamp.
-- Refreshing the demonstration QR code every 10 seconds.
-- Ending the session, stopping the QR refresh timer, and returning to the professor landing page.
-
-The earlier Professor Portal landing page (`legacy-professor.html`) also includes a **Course Session History** form. Its `session-history.js` script sends a browser `fetch()` request to `GET /courses/:course_id/sessions` and displays the saved sessions returned by the backend. This is the current frontend's limited use of the API. The optional session filter currently converts the entered value to a number, while the database's `session_id` column is a string; consequently, filtering by a numeric value may not match the returned string session IDs.
-
-The main professor portal uses `/css/style_prof.css`. The earlier professor pages use `/css/style_prof_legacy.css`. Bootstrap and Bootstrap Icons are loaded from external CDNs where referenced by the HTML pages.
+In a class, open **History** and choose **Load saved sessions** to retrieve sessions from the backend by course. The optional text session ID filters the results. Choose **Look up a saved attendance record** in Overview to open the reference lookup.
 
 ##### Student Portal (`stu_index.html`)
 
@@ -532,28 +509,13 @@ These sections establish the intended user interface for the attendance workflow
 
 The frontend uses separate JavaScript files for the professor and student portals:
 
-- `frontend/public/js/professor.js` handles professor-side session creation and QR code generation.
-- `frontend/public/js/session-history.js` retrieves saved course sessions from `GET /courses/:course_id/sessions` and displays them on the Professor Portal landing page.
+- `frontend/public/js/app.js` handles professor navigation, session creation, and saved session history.
+- `frontend/public/js/live.js` displays and refreshes the QR code.
 - `frontend/public/js/student.js` handles student-side input, QR scanning, and demonstration attendance results.
 
 JavaScript accesses HTML elements through the DOM (Document Object Model). The DOM represents the HTML document as objects that JavaScript can inspect and modify.
 
 For example, `document.getElementById()` retrieves an HTML element using its ID, while `document.querySelector()` retrieves an element using a CSS selector.
-
-###### Professor Portal Functionality
-
-The professor-side JavaScript currently handles the following operations:
-
-- Collects and validates session information entered by the professor.
-- Generates a session ID for demonstration purposes.
-- Stores the session information in browser `sessionStorage`.
-- Retrieves the stored session information when the active session page loads.
-- Generates a student portal URL containing session information as query parameters.
-- Generates QR codes using the `qrcodejs` library.
-- Refreshes the QR code every 10 seconds, generating a new token and timestamp.
-- Ends the session and clears the active session state.
-
-The professor-side session-creation and session-ending functions do not currently send requests to the backend API. The separate `session-history.js` script does retrieve saved course sessions through the backend's `GET /courses/:course_id/sessions` route.
 
 ###### Student ID Entry
 
@@ -602,7 +564,7 @@ Those security-sensitive operations must be handled and validated by the backend
 
 The frontend currently makes one limited API request: the Professor Portal's session-history form retrieves saved course sessions using `GET /courses/:course_id/sessions`. However, the frontend does not yet send session-creation requests, student check-in requests, or attendance-override requests to the backend.
 
-Consequently, the student-facing demonstration does not authenticate students, validate scanned QR codes against database sessions, or persist attendance records through the student portal. The session information and QR codes generated by `professor.js` remain browser-side demonstration data and are not saved through `POST /attendance_sessions`.
+Consequently, the student-facing demonstration does not authenticate students, validate scanned QR codes against database sessions, or persist attendance records through the student portal. The session information and QR codes generated by the professor portal remain browser-side demonstration data and are not saved through `POST /attendance_sessions`.
 
 The backend defines separate API operations for student registration, session creation, and attendance records, but the corresponding workflows have not yet been integrated into the frontend.
 
@@ -1047,7 +1009,7 @@ The current implementation uses a general error message in its HTTP response rat
 
 ###### Frontend and Backend Integration Status
 
-The frontend has limited integration with the backend API. The Professor Portal landing page uses `session-history.js` to retrieve saved course sessions through `GET /courses/:course_id/sessions`. However, the professor-side session creation and QR-code generation functions do not submit data to the backend, and the student portal does not submit check-in or attendance-override requests.
+The frontend has limited integration with the backend API. The Professor Portal's History tab uses `api.js` to retrieve saved course sessions through `GET /courses/:course_id/sessions`. However, the professor-side session creation and QR-code generation functions do not submit data to the backend, and the student portal does not submit check-in or attendance-override requests.
 
 Consequently, the frontend's demonstration session IDs and QR-code tokens are not currently connected to the database-generated session IDs or backend attendance-validation process. The student-side success message and reference code are demonstration output only; they do not indicate that an attendance record was saved in PostgreSQL.
 
