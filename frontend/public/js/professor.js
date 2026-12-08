@@ -102,7 +102,7 @@ if (sessionForm) {
         );
 
         // Open active session page
-        window.location.href = "active_sess.html";
+        window.location.href = "./active_sess.html";
 
     });
 }
@@ -124,7 +124,7 @@ if (qrContainer) {
     if (!savedSession) {
 
         alert("No attendance session found.");
-        window.location.href = "create_sess.html";
+        window.location.href = "./create_sess.html";
 
     } else {
 
@@ -137,7 +137,7 @@ if (qrContainer) {
         if (!currentSession || !currentSession.active) {
 
             alert("No active session found.");
-            window.location.href = "create_sess.html";
+            window.location.href = "./create_sess.html";
 
         } else {
 
@@ -190,7 +190,7 @@ function displaySessionInformation() {
 function generateStudentLink() {
 
     const studentURL = new URL(
-        "stu_index.html",
+        "./stu_index.html",
         window.location.href
     );
 
@@ -420,7 +420,7 @@ if (endSessionButton) {
 
         alert("Attendance session ended.");
 
-        window.location.href = "index.html";
+        window.location.href = "./legacy-professor.html";
 
     });
 }

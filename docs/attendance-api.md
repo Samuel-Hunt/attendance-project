@@ -36,8 +36,8 @@ If API endpoints added to the server code, please update the document accordingl
 `frontend/public/js/api.js` wraps routes in functions so pages never write `fetch()` or URLs. Load it before the page's own script:
 
 ```html
-<script src="/js/api.js"></script>
-<script src="your-page.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/your-page.js"></script>
 ```
 
 Every function follows the same pattern. Success returns the data. Any failure throws an Error with `.message`, and `.status` if the server replied (`undefined` means the server could not be reached). Calls must be inside an `async` function.

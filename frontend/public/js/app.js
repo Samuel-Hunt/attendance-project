@@ -319,7 +319,7 @@ function confirmAction(title, description, label, action) {
 }
 
 function promptDisplay(displayId) {
-    const url = new URL("./live.html", location.href);
+    const url = new URL("../html/live.html", import.meta.url);
     url.searchParams.set("display", displayId);
     const link = dialog.querySelector("#display-link");
     link.href = url.href;

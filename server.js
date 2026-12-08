@@ -13,6 +13,18 @@ app.use(express.json({limit: '1mb' }));  // Limit JSON payload to 1MB in case of
 app.use(express.static(path.join(__dirname, 'frontend', 'public')));  // Change __dirname if server.js is moved
 
 
+// Keep existing page links working while serving HTML from the html directory.
+app.get(['/', '/index.html'], (req, res) => {
+    res.redirect('/html/' + req.originalUrl.slice(req.path.length));
+});
+
+for (const page of ['active_sess.html', 'attendance-lookup.html', 'create_sess.html', 'qr-test.html', 'stu_index.html']) {
+    app.get('/' + page, (req, res) => {
+        res.redirect('/html/' + page + req.originalUrl.slice(req.path.length));
+    });
+}
+
+
 /* API Routes */
 // GET route 
 app.get('/students/:id', async(req,res) => {

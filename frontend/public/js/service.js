@@ -190,7 +190,7 @@ export const service = {
         const now = Date.now();
         const live = status(session, now) === "Live";
         const slot = qrSlot(session, now);
-        const checkIn = new URL("live.html", import.meta.url);
+        const checkIn = new URL("../html/live.html", import.meta.url);
         checkIn.searchParams.set("checkin", displayId);
         checkIn.searchParams.set("slot", String(slot));
         return {

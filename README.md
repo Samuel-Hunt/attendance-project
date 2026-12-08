@@ -348,18 +348,19 @@ This architecture was successfully deployed and tested on an Ubuntu virtual mach
 
 HTML (HyperText Markup Language) defines the structure and content of the AttendMe frontend. It provides the elements that the browser interprets and displays to the user.
 
-The main frontend HTML files are located in `frontend/public/`.
+The frontend HTML files are located in `frontend/public/html/`.
 
 The frontend contains separate pages for the professor and student portals:
 
 | HTML Page | Purpose |
 |---|---|
-| `index.html` | Professor Portal landing page |
+| `index.html` | Main Professor Portal |
+| `legacy-professor.html` | Earlier professor landing page with session creation and history |
 | `create_sess.html` | Professor session creation form |
 | `active_sess.html` | Displays an active professor session and its QR code |
 | `stu_index.html` | Student Portal landing page and attendance workflow |
 
-When a client requests the root URL of the application (for example, `http://localhost:9000/`), Express serves the `index.html` file from `frontend/public/`. Consequently, the Professor Portal is currently the default landing page.
+Express redirects the root URL to `/html/`, which serves the main Professor Portal. The earlier portal is available at `/html/legacy-professor.html`. Use an HTTP server to preview the pages so browser modules load. The pages reference CSS, JavaScript, and images relative to the html directory.
 
 The HTML documents contain the following major elements:
 
@@ -377,15 +378,15 @@ Bootstrap is loaded from a Content Delivery Network (CDN), providing prebuilt CS
 The application also loads its own stylesheets and JavaScript files. For example, the professor pages reference:
 
 ```html
-<link rel="stylesheet" href="style1.css">
-<script src="professor.js"></script>
+<link rel="stylesheet" href="../css/style1.css">
+<script src="../js/professor.js"></script>
 ```
 
 The student portal uses its own stylesheet and JavaScript:
 
 ```html
-<link rel="stylesheet" href="style2.css">
-<script src="student.js"></script>
+<link rel="stylesheet" href="../css/style2.css">
+<script src="../js/student.js"></script>
 ```
 
 These relative paths reference files within `frontend/public/`, which are served by the Express application.
@@ -425,25 +426,25 @@ Custom CSS provides additional styling specific to the AttendMe application.
 
 ###### Stylesheet Organization
 
-Edit `frontend/public/theme.css` to change the shared theme. Set `--color-primary` and `--color-primary-hover` for actions, `--color-secondary` for the header and secondary actions, and `--color-accent` for the header border. The spacing, typography, width, radius, and control-height variables in the same file govern shared sizing.
+Edit `frontend/public/css/theme.css` to change the shared theme. Set `--color-primary` and `--color-primary-hover` for actions, `--color-secondary` for the header and secondary actions, and `--color-accent` for the header border. The spacing, typography, width, radius, and control-height variables in the same file govern shared sizing.
 
 Use `.shell` and `.page` for page content, `.shell-narrow` for single-column forms, and `.panel` for cards. For controls, use `.button`, `.button.secondary`, and `.control` on standalone pages. Bootstrap pages use the corresponding Bootstrap classes, which inherit the same theme.
 
-Replace `frontend/public/attendme-logo.svg` to update the header logo and browser tab icon together. Use Bootstrap Icons for interface icons. Mark decorative icons with `aria-hidden="true"` and give icon-only controls an accessible name.
+Replace `frontend/public/images/attendme-logo.svg` to update the browser tab icon. The header uses `frontend/public/images/attendme-wordmark.svg`. Use Bootstrap Icons for interface icons. Mark decorative icons with `aria-hidden="true"` and give icon-only controls an accessible name.
 
 The frontend uses separate custom stylesheets for the professor and student portals:
 
 | HTML Page | Custom Stylesheet |
 |---|---|
-| `index.html` | `style1.css` |
-| `create_sess.html` | `style1.css` |
-| `active_sess.html` | `style1.css` |
-| `stu_index.html` | `style2.css` |
+| `legacy-professor.html` | `/css/style1.css` |
+| `create_sess.html` | `/css/style1.css` |
+| `active_sess.html` | `/css/style1.css` |
+| `stu_index.html` | `/css/style2.css` |
 
 Stylesheets are loaded through HTML `<link>` elements. For example:
 
 ```html
-<link rel="stylesheet" href="style1.css">
+<link rel="stylesheet" href="../css/style1.css">
 ```
 
 The browser requests the referenced stylesheet relative to the HTML document's location.
@@ -458,7 +459,7 @@ A CSS rule can then define the appearance of those elements through declarations
 
 ###### Responsive Design
 
-The student portal stylesheet (`style2.css`) includes media queries to adapt the interface to different screen sizes.
+The student portal stylesheet (`/css/style2.css`) includes media queries to adapt the interface to different screen sizes.
 
 For example:
 
@@ -478,7 +479,7 @@ The professor portal allows instructors to create demonstration attendance sessi
 
 It consists of three primary pages:
 
-- `index.html` — Professor Portal landing page. Provides access to attendance session creation.
+- `legacy-professor.html` — Earlier Professor Portal landing page. Provides access to attendance session creation.
 - `create_sess.html` — Session creation form. Collects the class name, course number, section number, and session date.
 - `active_sess.html` — Active session page. Displays session information, a shareable student portal link, and a dynamically refreshed QR code.
 
@@ -493,9 +494,9 @@ The professor-side functionality is implemented in `professor.js`, which handles
 - Refreshing the demonstration QR code every 10 seconds.
 - Ending the session, stopping the QR refresh timer, and returning to the professor landing page.
 
-The Professor Portal landing page (`index.html`) also includes a **Course Session History** form. Its `session-history.js` script sends a browser `fetch()` request to `GET /courses/:course_id/sessions` and displays the saved sessions returned by the backend. This is the current frontend's limited use of the API. The optional session filter currently converts the entered value to a number, while the database's `session_id` column is a string; consequently, filtering by a numeric value may not match the returned string session IDs.
+The earlier Professor Portal landing page (`legacy-professor.html`) also includes a **Course Session History** form. Its `session-history.js` script sends a browser `fetch()` request to `GET /courses/:course_id/sessions` and displays the saved sessions returned by the backend. This is the current frontend's limited use of the API. The optional session filter currently converts the entered value to a number, while the database's `session_id` column is a string; consequently, filtering by a numeric value may not match the returned string session IDs.
 
-The professor portal uses `style1.css` for its custom styling. Bootstrap and Bootstrap Icons are loaded from external CDNs where referenced by the HTML pages.
+The professor portal uses `/css/style1.css` for its custom styling. Bootstrap and Bootstrap Icons are loaded from external CDNs where referenced by the HTML pages.
 
 ##### Student Portal (`stu_index.html`)
 
@@ -535,9 +536,9 @@ These sections establish the intended user interface for the attendance workflow
 
 The frontend uses separate JavaScript files for the professor and student portals:
 
-- `frontend/public/professor.js` handles professor-side session creation and QR code generation.
-- `frontend/public/session-history.js` retrieves saved course sessions from `GET /courses/:course_id/sessions` and displays them on the Professor Portal landing page.
-- `frontend/public/student.js` handles student-side input, device-verification simulation, QR scanning, and demonstration attendance results.
+- `frontend/public/js/professor.js` handles professor-side session creation and QR code generation.
+- `frontend/public/js/session-history.js` retrieves saved course sessions from `GET /courses/:course_id/sessions` and displays them on the Professor Portal landing page.
+- `frontend/public/js/student.js` handles student-side input, device-verification simulation, QR scanning, and demonstration attendance results.
 
 JavaScript accesses HTML elements through the DOM (Document Object Model). The DOM represents the HTML document as objects that JavaScript can inspect and modify.
 
@@ -698,8 +699,8 @@ This allows the browser to retrieve the application's HTML, CSS, and JavaScript 
 
 For example:
 
-- `/` serves `index.html`, the Professor Portal landing page.
-- `/stu_index.html` serves the student portal.
+- `/` redirects to `/html/`, the main Professor Portal.
+- `/html/stu_index.html` serves the student portal. The old `/stu_index.html` URL redirects there.
 
 The Express server listens on port `9000`, which is also the application port published through Docker Compose.
 

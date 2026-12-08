@@ -6,13 +6,13 @@ From the repository root, run this standalone preview command:
 python -m http.server 8080 --bind 127.0.0.1 --directory frontend/public
 ```
 
-Open [the local professor portal](http://127.0.0.1:8080/main%20index/). The existing Express server also serves this directory at `/main%20index/`. Use localhost or HTTPS so browser cryptography is available.
+Open [the local professor portal](http://127.0.0.1:8080/html/). The existing Express server also serves this directory at `/html/`. Use localhost or HTTPS so browser cryptography is available. Open the portal over HTTP instead of opening index.html directly. The standalone professor portal stores its demo data in the current browser.
 
 Sign in, create a class, and create a session. Open the student display from the Live view. In the same browser profile, use **Open demo check-in** to obtain a sample student reference. Search for that reference from Overview, then end the session and download its CSV from History. The live display loads QRCode.js from the same CDN used by the existing portal and offers a check-in link if QRCode.js cannot load.
 
 ## Demo sign-in
 
-With `mode` set to `"override"` in `auth-config.js`, sign in using the email and password in that file. Set `mode` to `"standard"` or any other value to restore local account creation and sign-in. Reload the portal after changing the mode. The override account has its own class list. The configured credentials are visible in the frontend source and are for local demos.
+With `mode` set to `"override"` in `js/auth-config.js`, sign in using the email and password in that file. Set `mode` to `"standard"` or any other value to restore local account creation and sign-in. Reload the portal after changing the mode. The override account has its own class list. The configured credentials are visible in the frontend source and are for local demos.
 
 UserName: YouKnowWho
 email id: HuangIsBack@nvidia.com
@@ -20,7 +20,7 @@ password: Haibo123
 
 ## Connecting a backend
 
-The professor and student pages import the async `service` object from `service.js`. Replace that object with an HTTP adapter that preserves its method names and response shapes. The demo uses local storage for data and session storage for the current professor. Production authorization, password handling, timestamps, overlap checks, attendance validation, and QR credentials belong on the server.
+The professor and student pages import the async `service` object from `js/service.js`. Replace that object with an HTTP adapter that preserves its method names and response shapes. The demo uses local storage for data and session storage for the current professor. Production authorization, password handling, timestamps, overlap checks, attendance validation, and QR credentials belong on the server.
 
 | Frontend methods | API integration |
 | --- | --- |
