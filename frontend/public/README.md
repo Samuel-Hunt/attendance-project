@@ -54,4 +54,16 @@ The following methods still need a server implementation for the complete workfl
 
 Use ISO timestamps for `startsAt`, `expiresAt`, and optional `endedAt`. Serve the student display at `live.html?display=<opaque-id>`. Cross-device access requires server-backed session state. The public display response only includes the class code, section, title, timing, and active check-in URL.
 
-The demo rotates its check-in URL every 10 seconds while attendance is open. The immediately previous QR is accepted during the next rotation to give students time to finish check-in. A production API should issue and validate rotating tokens server-side.
+### Verified classroom check-in
+
+With Express and PostgreSQL running, add students to the course section roster. Open the Live QR display and choose **Start verified QR**. Students enter their Linkblue ID at `/html/stu_index.html` before scanning, or open the QR with their phone camera and enter their ID on the linked page. The server checks the QR and roster before recording attendance and returning a reference code.
+
+The display rotates every five seconds. PostgreSQL retains at most the current and previous issued token hashes. A previous code is accepted for one additional interval, and closing the session invalidates both. This verifies the issued code and enrollment. Student identity still requires authentication.
+
+For an existing Compose database, apply `database/qr-verification.sql` before using verified check-in. New Compose databases run the migration at initialization.
+
+```powershell
+Get-Content database/qr-verification.sql -Raw | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+The standalone display remains a browser-local demo. It still rotates every five seconds and accepts only the current code. Verified check-ins are saved in PostgreSQL and can be found through Attendance Lookup. Demo session CSVs remain browser-local.

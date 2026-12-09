@@ -18,6 +18,7 @@ const steps = document.querySelectorAll(".step");
 
 // Application state
 let failedScanAttempts = 0;
+let linkedQr = new URL(window.location.href);
 
 // Override elements
 const overrideSection =
@@ -68,7 +69,17 @@ studentForm.addEventListener("submit", function(event) {
 
     qrSection.classList.remove("d-none");
     updateProgress(1);
-    scanButton.focus();
+    if (new URLSearchParams(linkedQr.hash.slice(1)).has("token")) {
+        const scanned = linkedQr;
+        linkedQr = new URL(window.location.href);
+        linkedQr.hash = "";
+        history.replaceState(null, "", linkedQr);
+        scanHandled = true;
+        scanButton.disabled = true;
+        submitScannedQR(scanned);
+    } else {
+        scanButton.focus();
+    }
 
 });
 
@@ -193,14 +204,20 @@ async function stopCamera() {
 }
 
 async function submitScannedQR(decodedText) {
-    const sessionId = new URLSearchParams(window.location.search).get("sessionId");
     try {
-        if (!/^[A-Z0-9]{6}$/.test(sessionId || "")) {
-            throw new Error("Open the student link shared by your professor.");
-        }
-        const token = decodedText.trim();
-        if (!/^[a-f0-9]{48}$/.test(token)) {
+        let checkIn;
+        try {
+            checkIn = new URL(decodedText);
+        } catch {
             throw new Error("Scan the professor's current attendance QR code.");
+        }
+        const sessionId = checkIn.searchParams.get("sessionId") || "";
+        const token = new URLSearchParams(checkIn.hash.slice(1)).get("token") || "";
+        if (checkIn.origin !== window.location.origin ||
+            checkIn.pathname !== window.location.pathname ||
+            !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(sessionId) ||
+            !/^[a-f0-9]{48}$/.test(token)) {
+            throw new Error("Scan the professor's current verified attendance QR code.");
         }
         const response = await fetch(`/attendance_sessions/${sessionId}/checkins`, {
             method: "POST",

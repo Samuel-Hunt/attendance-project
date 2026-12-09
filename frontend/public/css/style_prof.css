@@ -71,8 +71,45 @@ dialog h2 { margin: 0; }
 .display h1 { overflow-wrap: anywhere; }
 .display #message, .display #receipt, .display .timer { margin: .75rem 0; }
 .display .timer { color: var(--color-muted); font-variant-numeric: tabular-nums; }
-#qr { margin: 1rem auto; padding: var(--space-2); width: fit-content; max-width: 100%; background: white; }
-#qr img, #qr canvas { max-width: 100%; height: auto; }
+.live-qr-frame {
+    width: min(100%, 20rem);
+    margin: 1rem auto;
+    padding: clamp(.75rem, 4vw, 1.25rem);
+    border: 2px dashed var(--color-control-border);
+    border-radius: var(--radius-control);
+    background: white;
+}
+
+#qr {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 1;
+}
+
+#qr img, #qr canvas { width: 100%; height: auto; vertical-align: top; image-rendering: pixelated; }
+
+#qr::after {
+    --sweep-ratio: .38;
+    content: "";
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    height: calc(100% * var(--sweep-ratio));
+    transform: translateY(-100%);
+    background: linear-gradient(rgb(0 167 117 / 88%), rgb(0 109 78) 30%, rgb(0 167 117 / 96%));
+    pointer-events: none;
+    animation: qr-sweep var(--qr-sweep-duration) ease-in-out var(--qr-sweep-delay) both;
+}
+
+@keyframes qr-sweep {
+    /* Park the sweep outside the QR at the start, turnaround, and end. */
+    0%, 12%, 88%, 100% { transform: translateY(-100%); }
+    44%, 56% { transform: translateY(calc(100% / var(--sweep-ratio) + 1px)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #qr::after { display: none; }
+}
 @media (max-width: 500px) {
     #account span { display: none; }
     .tabs a { padding-inline: .4rem; }

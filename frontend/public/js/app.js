@@ -1,5 +1,6 @@
 import { mountRoster, rosterPanel } from "./roster.js";
 import { service, status } from "./service.js";
+import { prepareVerifiedQr } from "./verified-qr.js";
 
 const app = document.querySelector("#app");
 const accountBar = document.querySelector("#account");
@@ -460,6 +461,7 @@ function confirmAction(title, description, label, action) {
 }
 
 function promptDisplay(displayId) {
+    prepareVerifiedQr(displayId);
     const url = new URL("../html/live.html", import.meta.url);
     url.searchParams.set("display", displayId);
     const link = dialog.querySelector("#display-link");

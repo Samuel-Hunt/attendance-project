@@ -341,3 +341,14 @@ From Al:
 - `reference_code` is not unique in the database, and `GET /records/:reference_code` returns whichever matching row the database finds first. A repeat is very unlikely but possible.
 - ~~Checking in an unknown student may succeed with an empty student reference.~~ Now returns `404`. The database column still allows nulls, but this route no longer produces them (not yet tested).
 - ~~The same student can check in to a session more than once.~~ Blocked by the `unique_student_session` constraint in `init.sql`, returns `409` (not yet tested).
+
+## Verified classroom QR
+
+Apply `database/qr-verification.sql` to an existing database. New Compose volumes run it at initialization after the base schema.
+
+- Create a verified session with the existing `POST /attendance_sessions` route. Send `course_id`, `section_number`, `duration`, a UUID in `qr_session_id`, and a random 64-character lowercase hex `qr_owner_key`. Keep the key in the classroom display browser. Retrying the same display ID and key returns the existing session.
+- `POST /attendance_sessions/:session_id/qr` returns the token and rotation timestamps for the caller with the matching `X-AttendMe-QR-Key`. The database retains the current and previous issued token hashes. Each rotation lasts five seconds.
+- `POST /attendance_sessions/:session_id/checkins` accepts `{ "token": "...", "student_id": "LINKBLUE" }`. A valid code and enrolled student update an Absent record to Present. The response includes the saved reference code. Non-override submissions for verified sessions must use this route.
+- `POST /attendance_sessions/:session_id/close` requires the display key and invalidates both codes. Session expiration also prevents check-in.
+
+QR verification establishes that the code was issued for the session and is still accepted. Linkblue matching checks enrollment. The API does not authenticate the student or professor account.

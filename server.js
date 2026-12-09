@@ -4,6 +4,7 @@ const express = require('express');
 const path = require('path');
 const pool = require('./db');
 const crypto = require('crypto');
+const { registerQrRoutes, hash, ownerPattern, sessionPattern } = require('./backend/attendance-qr');
 
 // intialise app
 const app = express();
@@ -30,6 +31,7 @@ for (const page of ['attendance-lookup.html', 'stu_index.html']) {
 
 
 /* API Routes */
+registerQrRoutes(app, pool);
 // GET route 
 app.get('/students/:id', async(req,res) => {
     // Error handling
@@ -508,7 +510,12 @@ app.post('/courses/:course_id/sections/:section_number/roster/bulk', async (req,
 app.post('/attendance_sessions', async (req, res) => {
     try {
         // Pull attendance session data from the request body (default duration: 15 seconds)
-        const { course_id, section_number, duration = 15 } = req.body || {};
+        const { course_id, section_number, duration = 15, qr_owner_key, qr_session_id } = req.body || {};
+        const verified = qr_owner_key !== undefined || qr_session_id !== undefined;
+        if (verified && (typeof qr_owner_key !== 'string' || !ownerPattern.test(qr_owner_key) ||
+            typeof qr_session_id !== 'string' || !sessionPattern.test(qr_session_id))) {
+            return res.status(400).json({ error: "Verified sessions require a valid display ID and key." });
+        }
 
         // Validate course_id and section_number types before sanitizing
         if (typeof course_id !== 'string' || !course_id.trim()) {
@@ -545,11 +552,28 @@ app.post('/attendance_sessions', async (req, res) => {
             });
         }
 
-        const session_id = crypto.randomUUID();
+        const session_id = verified ? qr_session_id : crypto.randomUUID();
         const client = await pool.connect();
 
         try {
             await client.query('BEGIN');
+
+            // Serialize retries for the same verified display ID.
+            if (verified) {
+                await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [session_id]);
+                const { rows: [existing] } = await client.query(
+                    `SELECT s.*, q.owner_hash = $2 AS same_owner
+                     FROM attendance_sessions s JOIN attendance_qr q USING (session_serial_id)
+                     WHERE s.session_id = $1`,
+                    [session_id, hash(qr_owner_key)]
+                );
+                if (existing) {
+                    await client.query('COMMIT');
+                    if (!existing.same_owner) return res.status(409).json({ error: "This display ID is already in use." });
+                    const { same_owner, ...session } = existing;
+                    return res.json(session);
+                }
+            }
 
             // 1. Fetch all students enrolled in this course and section
             const rosterResult = await client.query(
@@ -575,6 +599,12 @@ app.post('/attendance_sessions', async (req, res) => {
             );
 
             const session = sessionResult.rows[0];
+            if (verified) {
+                await client.query(
+                    'INSERT INTO attendance_qr (session_serial_id, owner_hash) VALUES ($1, $2)',
+                    [session.session_serial_id, hash(qr_owner_key)]
+                );
+            }
             const studentIDs = rosterResult.rows.map(row => row.student_id);
 
             // 3. Generate a guaranteed-unique 8-character uppercase hex reference_code per student
@@ -654,7 +684,9 @@ app.post('/attendance_records', async (req, res) => {
         // Look up the session's internal session_serial_id; bypass expiration only for override requests
         const sessionQuery = override
             ? "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1"
-            : "SELECT session_serial_id FROM attendance_sessions WHERE session_id = $1 AND expires_at > CURRENT_TIMESTAMP";
+            : `SELECT s.session_serial_id FROM attendance_sessions s
+               WHERE s.session_id = $1 AND s.expires_at > CURRENT_TIMESTAMP AND s.closed_at IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM attendance_qr q WHERE q.session_serial_id = s.session_serial_id)`;
 
         const sessionCheck = await pool.query(sessionQuery, [cleanSessionId]);
 

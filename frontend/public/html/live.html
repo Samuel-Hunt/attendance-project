@@ -17,10 +17,14 @@
         <p id="course" class="eyebrow"></p>
         <h1 id="title">Attendance</h1>
         <p id="message" role="status">Loading session…</p>
-        <div id="qr" hidden aria-label="Attendance QR code"></div>
-        <p id="rotation" class="timer" hidden></p>
+        <div id="qr-display" class="live-qr-frame" hidden>
+            <div id="qr" role="img" aria-label="Attendance QR code"></div>
+        </div>
+        <p id="rotation" class="timer" role="timer" hidden></p>
         <p id="timer" class="timer"></p>
         <a id="checkin-link" hidden>Open demo check-in</a>
+        <button class="button" type="button" id="start-verified" hidden>Start verified QR</button>
+        <p id="verified-status" role="status" hidden></p>
         <button class="button" type="button" id="checkin" hidden>Check in</button>
         <p id="receipt" aria-live="polite"></p>
     </main>

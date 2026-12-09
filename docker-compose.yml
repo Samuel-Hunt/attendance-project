@@ -11,6 +11,7 @@ services:
       POSTGRES_DB: ${DB_DATABASE}
     volumes:
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./database/qr-verification.sql:/docker-entrypoint-initdb.d/qr-verification.sql
       - postgres_data:/var/lib/postgresql/data
   app:
     build: .

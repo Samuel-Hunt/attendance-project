@@ -1,4 +1,5 @@
 import { overrideAccount } from "./auth-config.js";
+import { closeVerifiedQr } from "./verified-qr.js";
 
 // UI code depends on this async interface. Swap this export for an HTTP adapter.
 const DATA_KEY = "attendme.professor.demo.v1";
@@ -7,15 +8,14 @@ const read = () => JSON.parse(localStorage.getItem(DATA_KEY) || '{"accounts":[],
 const save = data => localStorage.setItem(DATA_KEY, JSON.stringify(data));
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 const SESSION_ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const QR_ROTATION_MS = 10_000;
+export const QR_ROTATION_MS = 5_000;
 
 function qrSlot(session, now) {
     return Math.floor((now - Date.parse(session.startsAt)) / QR_ROTATION_MS);
 }
 
 function acceptsScan(slot, scannedSlot) {
-    // Allow someone who scanned just before a refresh time to finish check-in.
-    return scannedSlot === String(slot) || (slot > 0 && scannedSlot === String(slot - 1));
+    return scannedSlot === String(slot);
 }
 
 function newSessionId(sessions) {
@@ -207,11 +207,14 @@ export const service = {
     },
 
     async endSession(classId, sessionId) {
-        const data = read();
+        let data = read();
         ownedClass(data, classId);
-        const session = data.sessions.find(item => item.classId === classId && item.id === sessionId);
+        let session = data.sessions.find(item => item.classId === classId && item.id === sessionId);
         if (!session || status(session) !== "Live") throw new Error("This session is no longer live.");
-        session.endedAt = new Date().toISOString();
+        await closeVerifiedQr(session.displayId);
+        data = read();
+        session = data.sessions.find(item => item.classId === classId && item.id === sessionId);
+        session.endedAt ||= new Date().toISOString();
         save(data);
     },
 
@@ -245,14 +248,17 @@ export const service = {
         const now = Date.now();
         const live = status(session, now) === "Live";
         const slot = qrSlot(session, now);
+        const qrStartedAt = Date.parse(session.startsAt) + slot * QR_ROTATION_MS;
         const checkIn = new URL("../html/live.html", import.meta.url);
         checkIn.searchParams.set("checkin", displayId);
         checkIn.searchParams.set("slot", String(slot));
         return {
             title: session.title, course: course.code, section: session.section,
+            canStartVerified: course.owner === signedInAccount(data)?.id,
             startsAt: session.startsAt, expiresAt: session.expiresAt, endedAt: session.endedAt,
             checkInUrl: live ? checkIn.href : null,
-            qrRefreshAt: live ? Math.min(Date.parse(session.expiresAt), Date.parse(session.startsAt) + (slot + 1) * QR_ROTATION_MS) : null,
+            qrStartedAt: live ? qrStartedAt : null,
+            qrRefreshAt: live ? Math.min(Date.parse(session.expiresAt), qrStartedAt + QR_ROTATION_MS) : null,
             scanAccepted: live && acceptsScan(slot, scannedSlot),
         };
     },
